@@ -19,6 +19,7 @@ const { requireAuth, createCustomToken, collection } = vi.hoisted(() => {
     collection: vi.fn(() => ({
       doc: () => document,
       get: () => Promise.resolve({ docs: [] }),
+      select: () => ({ get: () => Promise.resolve({ docs: [] }) }),
     })),
   };
 });
@@ -81,6 +82,7 @@ const publicActions: [string, () => Promise<unknown>][] = [
   ["readFilm", () => filmlist.readFilm(fakeId)],
   ["readWhiskyJournal", () => whiskyjournal.readWhiskyJournal()],
   ["readWhisky", () => whiskyjournal.readWhisky(fakeId)],
+  ["readWhiskySuggestions", () => whiskyjournal.readWhiskySuggestions()],
 ];
 
 beforeEach(() => {
