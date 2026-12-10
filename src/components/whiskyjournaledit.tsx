@@ -16,6 +16,8 @@ import {
   NumberInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { WhiskySuggestInput } from "@/components/whiskysuggestinput";
+import type { WhiskySuggestions } from "@/whiskyjournal/suggestions";
 import { useState } from "react";
 import { deleteWhisky, updateWhisky } from "@/services/whiskyjournal";
 import { Whisky } from "@/components/whiskycard";
@@ -26,7 +28,13 @@ import {
   WhiskyRatingScale,
 } from "@/components/whiskyscoringscales";
 
-export const WhiskyJournalEdit = ({ whiskyData }: { whiskyData: Whisky }) => {
+export const WhiskyJournalEdit = ({
+  whiskyData,
+  suggestions,
+}: {
+  whiskyData: Whisky;
+  suggestions: WhiskySuggestions;
+}) => {
   const [modalOpened, setModalOpened] = useState(false);
   const router = useRouter();
 
@@ -140,17 +148,19 @@ export const WhiskyJournalEdit = ({ whiskyData }: { whiskyData: Whisky }) => {
             {...form.getInputProps("name")}
             withAsterisk
           />
-          <TextInput
+          <WhiskySuggestInput
             mb="lg"
             label="Distillery"
-            placeholder="Enter distillery name"
+            placeholder="Choose or type a distillery"
+            data={suggestions.distilleries}
             {...form.getInputProps("distillery")}
             withAsterisk
           />
-          <TextInput
+          <WhiskySuggestInput
             mb="lg"
             label="Country (plus region if Scotland)"
-            placeholder="Enter country or region"
+            placeholder="Choose or type a country"
+            data={suggestions.countryRegions}
             {...form.getInputProps("country_region")}
             withAsterisk
           />

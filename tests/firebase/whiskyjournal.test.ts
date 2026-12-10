@@ -18,6 +18,7 @@ const {
   deleteWhisky,
   readWhisky,
   readWhiskyJournal,
+  readWhiskySuggestions,
   updateWhisky,
 } = await import("@/services/whiskyjournal");
 
@@ -76,6 +77,20 @@ describe("reading", () => {
     expect((await readWhisky(talisker.id))?.name).toBe(talisker.name);
     expect(await readWhisky("no-such-whisky")).toBeNull();
     expect(await readWhisky(`${talisker.id}/notes/x`)).toBeNull();
+  });
+
+  test("suggests each distillery and region once, in order", async () => {
+    await createWhisky(newWhisky({ distillery: "Talisker" }));
+    const sorted = (values: string[]) =>
+      [...new Set(values)].sort((a, b) => a.localeCompare(b));
+
+    expect(await readWhiskySuggestions()).toEqual({
+      distilleries: sorted(whiskies.map((whisky) => whisky.distillery)),
+      countryRegions: sorted([
+        ...whiskies.map((whisky) => whisky.countryRegion),
+        "Islay - Scotland",
+      ]),
+    });
   });
 });
 

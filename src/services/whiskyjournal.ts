@@ -10,6 +10,10 @@ import { adminDb } from "@/firebase/admin";
 import { DocumentId } from "@/firebase/ids";
 import { WhiskyFields } from "@/firebase/records";
 import { Whisky } from "@/components/whiskyjournal";
+import {
+  uniqueSorted,
+  type WhiskySuggestions,
+} from "@/whiskyjournal/suggestions";
 
 // The whisky journal is public, so it is read on the server and needs no
 // sign-in. Changes go through the Admin SDK too, which bypasses the Security
@@ -86,6 +90,29 @@ export async function readWhiskyJournal(): Promise<Whisky[]> {
   try {
     const snapshot = await adminDb().collection(COLLECTION).get();
     return snapshot.docs.map(toWhisky);
+  } catch (error) {
+    console.error("Database Error:", error);
+    throw new Error("Failed to fetch the whisky journal.", { cause: error });
+  }
+}
+
+// The distilleries and regions already in the journal, for the forms to
+// suggest. Reads only those two fields of each whisky.
+export async function readWhiskySuggestions(): Promise<WhiskySuggestions> {
+  try {
+    const snapshot = await adminDb()
+      .collection(COLLECTION)
+      .select("distillery", "countryRegion")
+      .get();
+    const stored = snapshot.docs.map(
+      (doc) => doc.data() as Pick<StoredWhisky, "distillery" | "countryRegion">,
+    );
+    return {
+      distilleries: uniqueSorted(stored.map((whisky) => whisky.distillery)),
+      countryRegions: uniqueSorted(
+        stored.map((whisky) => whisky.countryRegion),
+      ),
+    };
   } catch (error) {
     console.error("Database Error:", error);
     throw new Error("Failed to fetch the whisky journal.", { cause: error });
