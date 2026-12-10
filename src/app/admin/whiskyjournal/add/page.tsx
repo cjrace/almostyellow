@@ -12,7 +12,12 @@ export const metadata: Metadata = {
 export default async function AddWhisky() {
   // Read on each request, so the suggestions include the latest whiskies
   await connection();
-  const suggestions = await readWhiskySuggestions();
+  // The form works without them, so a failed read, which the service logs,
+  // shouldn't stop the page loading
+  const suggestions = await readWhiskySuggestions().catch(() => ({
+    distilleries: [],
+    countryRegions: [],
+  }));
 
   return (
     <>
