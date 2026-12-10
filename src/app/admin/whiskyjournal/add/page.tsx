@@ -4,6 +4,7 @@ import { Container } from "@mantine/core";
 import { WhiskyJournalAdd } from "@/components/whiskyjournaladd";
 import { connection } from "next/server";
 import { readWhiskySuggestions } from "@/services/whiskyjournal";
+import { NO_SUGGESTIONS } from "@/whiskyjournal/suggestions";
 
 export const metadata: Metadata = {
   title: "Add Whisky",
@@ -14,10 +15,7 @@ export default async function AddWhisky() {
   await connection();
   // The form works without them, so a failed read, which the service logs,
   // shouldn't stop the page loading
-  const suggestions = await readWhiskySuggestions().catch(() => ({
-    distilleries: [],
-    countryRegions: [],
-  }));
+  const suggestions = await readWhiskySuggestions().catch(() => NO_SUGGESTIONS);
 
   return (
     <>

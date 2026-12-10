@@ -6,6 +6,12 @@ export interface WhiskySuggestions {
   countryRegions: string[];
 }
 
+// For when they can't be read: the forms work without them
+export const NO_SUGGESTIONS: WhiskySuggestions = {
+  distilleries: [],
+  countryRegions: [],
+};
+
 // Trimmed, without blanks or repeats, in alphabetical order
 export function uniqueSorted(values: string[]): string[] {
   return Array.from(
