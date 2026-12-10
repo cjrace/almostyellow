@@ -10,7 +10,14 @@ overrides:
   flatted: ">=3.4.2"
   postcss: "8.5.31"
   js-yaml: "4.3.2"
-  ws: "8.22.0"
+  ws: "8.23.0"
+  "cross-spawn@>=7 <7.1.1": "7.1.1"
+  "websocket-driver@<0.8.3": "0.8.3"
+  # firebase-tools still declares tar 7; tar 8.0.2 is the first release covering all audit findings.
+  # The project runs on Node 24, which satisfies tar 8; exercise the emulator setup on CI.
+  "firebase-tools>tar": "8.0.2"
+  # node-gyp 13.2 converts its extractor call to the tar 8 streaming API.
+  "re2>node-gyp": "13.2.0"
   "@babel/core": "7.29.7"
   brace-expansion@1: "1.1.21"
   brace-expansion@2: "2.1.7"
@@ -22,9 +29,9 @@ overrides:
   # Vercel. 3.x uses jose 4, which still has a CommonJS build.
   jwks-rsa: "3.2.2"
   "@firebase/firestore>@grpc/grpc-js": "1.13.6"
-  "glob@>=9 <14.0.2": "14.0.2"
+  "glob@>=9 <14.0.6": "14.0.6"
   # The patches below adapt legacy callers to minimatch's named export.
-  "minimatch@<11.0.1": "11.0.1"
+  "minimatch@<11.0.10": "11.0.10"
   # uuid 11 retains the CommonJS entry point used by gaxios 6.
   "uuid@9": "11.1.1"
   "@google-cloud/pubsub>@opentelemetry/core": "2.8.0"
