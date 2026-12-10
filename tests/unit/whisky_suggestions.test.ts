@@ -32,7 +32,16 @@ describe("matchesSuggestion", () => {
     expect(matchesSuggestion(islay, "land")).toBe(false);
   });
 
-  it("handles accents", () => {
-    expect(matchesSuggestion("Domaine Pellehaut - Côtes", "côt")).toBe(true);
+  it("ignores accents", () => {
+    const cotes = "Domaine Pellehaut - Côtes";
+    expect(matchesSuggestion(cotes, "côt")).toBe(true);
+    expect(matchesSuggestion(cotes, "cot")).toBe(true);
+    expect(matchesSuggestion("Cotes", "côtes")).toBe(true);
+  });
+
+  it("ignores apostrophes", () => {
+    expect(matchesSuggestion("Maker's Mark", "makers")).toBe(true);
+    expect(matchesSuggestion("Maker’s Mark", "maker's")).toBe(true);
+    expect(matchesSuggestion("Makers Mark", "maker’s")).toBe(true);
   });
 });

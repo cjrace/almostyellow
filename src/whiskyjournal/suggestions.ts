@@ -19,10 +19,13 @@ export function uniqueSorted(values: string[]): string[] {
   ).sort((a, b) => a.localeCompare(b));
 }
 
-// Lower case, with any run of punctuation or spaces as one space, so that
-// "Scotland: Islay" and "Scotland - Islay" read the same
+// The words in lower case, without accents or apostrophes, split at any other
+// punctuation or space. So "Scotland: Islay" and "Scotland - Islay" read the
+// same, as do "Maker's" and "makers".
 function words(text: string): string[] {
   return text
+    .normalize("NFD")
+    .replace(/[\p{M}'‘’]/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
