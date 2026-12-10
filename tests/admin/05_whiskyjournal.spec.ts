@@ -46,8 +46,17 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
   await test.step("When a signed-in admin adds a whisky, it shows in the journal", async () => {
     await signInTo(page, "/admin/whiskyjournal/add");
     await page.getByLabel("Name").fill(name);
-    await page.getByLabel("Distillery").fill("Test distillery");
-    await page.getByLabel("Country (plus region if Scotland)").fill("Ireland");
+    // A new distillery can be typed, and an existing region picked
+    await page
+      .getByRole("combobox", { name: "Distillery" })
+      .fill("Test distillery");
+    await page
+      .getByRole("combobox", { name: "Country (plus region if Scotland)" })
+      .fill("irel");
+    await page.getByRole("option", { name: "Ireland", exact: true }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Country (plus region if Scotland)" }),
+    ).toHaveValue("Ireland");
     await page.getByLabel("Age").fill("12");
     await page.getByPlaceholder("Select grain").click();
     await page.getByRole("option", { name: "Single malt" }).click();
@@ -61,6 +70,8 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
 
     await expect(card(page, name)).toContainText("Added by a test");
     await expect(card(page, name)).toContainText("46%");
+    await expect(card(page, name)).toContainText("Test distillery");
+    await expect(card(page, name)).toContainText("Ireland");
   });
 
   await test.step("When they edit it, the change shows", async () => {

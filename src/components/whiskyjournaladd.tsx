@@ -14,6 +14,8 @@ import {
   Textarea,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { WhiskySuggestInput } from "@/components/whiskysuggestinput";
+import type { WhiskySuggestions } from "@/whiskyjournal/suggestions";
 import { IconTaxPound } from "@tabler/icons-react";
 import {
   WhiskyPricingScale,
@@ -22,7 +24,11 @@ import {
 import { createWhisky } from "@/services/whiskyjournal";
 import { useRouter } from "next/navigation";
 
-export const WhiskyJournalAdd = () => {
+export const WhiskyJournalAdd = ({
+  suggestions,
+}: {
+  suggestions: WhiskySuggestions;
+}) => {
   const router = useRouter();
 
   const form = useForm({
@@ -83,17 +89,19 @@ export const WhiskyJournalAdd = () => {
             {...form.getInputProps("name")}
             withAsterisk
           />
-          <TextInput
+          <WhiskySuggestInput
             mb="lg"
             label="Distillery"
-            placeholder="Enter distillery name"
+            placeholder="Choose or type a distillery"
+            data={suggestions.distilleries}
             {...form.getInputProps("distillery")}
             withAsterisk
           />
-          <TextInput
+          <WhiskySuggestInput
             mb="lg"
             label="Country (plus region if Scotland)"
-            placeholder="Enter country or region"
+            placeholder="Choose or type a country"
+            data={suggestions.countryRegions}
             {...form.getInputProps("country_region")}
             withAsterisk
           />

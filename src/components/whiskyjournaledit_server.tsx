@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { readWhisky } from "@/services/whiskyjournal";
+import { readWhisky, readWhiskySuggestions } from "@/services/whiskyjournal";
 import { WhiskyJournalEdit } from "@/components/whiskyjournaledit";
 
 interface Params {
@@ -12,8 +12,11 @@ export default async function WhiskyJournalEditServer({
   params: Params;
 }) {
   const { id } = params;
-  const whisky = await readWhisky(id);
+  const [whisky, suggestions] = await Promise.all([
+    readWhisky(id),
+    readWhiskySuggestions(),
+  ]);
   if (!whisky) notFound();
 
-  return <WhiskyJournalEdit whiskyData={whisky} />;
+  return <WhiskyJournalEdit whiskyData={whisky} suggestions={suggestions} />;
 }

@@ -42,6 +42,7 @@ for (const scheme of schemes) {
       for (const route of [
         "/admin/chopinliszt",
         "/admin/films/[id]/edit",
+        "/admin/whiskyjournal/add",
         "/admin/whiskyjournal/[id]/edit",
         "/admin/holidays",
       ]) {
@@ -75,6 +76,31 @@ for (const scheme of schemes) {
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
       }
+    });
+
+    test("Whisky suggestions can be chosen by keyboard", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/admin/whiskyjournal/add");
+      const distillery = page.getByRole("combobox", { name: "Distillery" });
+      await distillery.focus();
+      await page.keyboard.type("tal");
+      const suggestions = page.getByRole("listbox");
+      await expect(
+        suggestions.getByRole("option", { name: "Talisker" }),
+      ).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect(distillery).toHaveValue("Talisker");
+      await expect(suggestions).toBeHidden();
+      await expect(distillery).toBeFocused();
+
+      await page.keyboard.press("Backspace");
+      await expect(suggestions).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(suggestions).toBeHidden();
+      await expect(distillery).toBeFocused();
     });
 
     test("Shopping list add dialog passes accessibility checks with an input error", async ({

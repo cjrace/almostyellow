@@ -2,19 +2,25 @@ import { Metadata } from "next";
 import Header from "@/components/header";
 import { Container } from "@mantine/core";
 import { WhiskyJournalAdd } from "@/components/whiskyjournaladd";
+import { connection } from "next/server";
+import { readWhiskySuggestions } from "@/services/whiskyjournal";
 
 export const metadata: Metadata = {
   title: "Add Whisky",
 };
 
-export default function AddWhisky() {
+export default async function AddWhisky() {
+  // Read on each request, so the suggestions include the latest whiskies
+  await connection();
+  const suggestions = await readWhiskySuggestions();
+
   return (
     <>
       <Header noCrumbs={true} whiskyJournal={true} />
 
       <main id="main-content">
         <Container size="lg">
-          <WhiskyJournalAdd />
+          <WhiskyJournalAdd suggestions={suggestions} />
         </Container>
       </main>
     </>
