@@ -71,6 +71,20 @@ test.describe("A visitor to the world map", () => {
     ).toBeVisible();
   });
 
+  test("still has one person's view after going back", async ({ page }) => {
+    await page.goto("/worldmap");
+    await page.getByText("Laura", { exact: true }).click();
+    await expect(page).toHaveURL("/worldmap?view=laura");
+
+    await page.getByRole("link", { name: "Home", exact: true }).first().click();
+    await page.waitForURL("/");
+    await page.goBack();
+
+    await expect(page).toHaveURL("/worldmap?view=laura");
+    await expect(map(page)).toHaveAttribute("data-view", "laura");
+    await expect(page.getByRole("radio", { name: "Laura" })).toBeChecked();
+  });
+
   test("an unknown view in the address shows everyone", async ({ page }) => {
     await page.goto("/worldmap?view=bob");
     await expect(page.getByRole("radio", { name: "Combined" })).toBeChecked();

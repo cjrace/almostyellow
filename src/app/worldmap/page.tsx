@@ -8,7 +8,7 @@ import { IconPencil } from "@tabler/icons-react";
 import { connection } from "next/server";
 import { readVisitedCountries } from "@/services/worldmap";
 import { regions } from "@/worldmap/shapes";
-import { isMapView, statusOf } from "@/worldmap/visits";
+import { statusOf } from "@/worldmap/visits";
 
 export const metadata = pageMetadata(
   "World map",
@@ -37,16 +37,10 @@ const mapRegions: MapRegion[] = [
   },
 ];
 
-export default async function WorldMapPage(props: {
-  searchParams: Promise<{ view?: string | string[] }>;
-}) {
+export default async function WorldMapPage() {
   // Read the countries on each request, so changes show without a rebuild
   await connection();
-  const [visits, searchParams] = await Promise.all([
-    readVisitedCountries(),
-    props.searchParams,
-  ]);
-  const view = isMapView(searchParams.view) ? searchParams.view : "combined";
+  const visits = await readVisitedCountries();
   const statuses = Object.fromEntries(
     visits.map((visit) => [visit.code, statusOf(visit)]),
   );
@@ -68,7 +62,7 @@ export default async function WorldMapPage(props: {
             </ButtonLink>
           </Group>
 
-          <WorldMap visits={visits} initialView={view} regions={mapRegions}>
+          <WorldMap visits={visits} regions={mapRegions}>
             <WorldMapShapes statuses={statuses} />
           </WorldMap>
         </Container>

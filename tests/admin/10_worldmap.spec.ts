@@ -12,6 +12,13 @@ const countryFor: Record<string, string> = {
   "Mobile Safari": "Finland",
 };
 
+// The test of two quick ticks needs countries of its own too
+const quickCountryFor: Record<string, string> = {
+  "Mobile Chrome": "Estonia",
+  "Google Chrome": "Latvia",
+  "Mobile Safari": "Lithuania",
+};
+
 async function signInTo(page: Page, path: string) {
   const { email, password } = getCredentials();
   await page.goto(`/admin/login?callbackUrl=${BASE_URL}${path}`);
@@ -57,6 +64,15 @@ test("A signed-in admin can add and remove a country on the world map", async ({
     await expect(box).toBeFocused();
   });
 
+  await test.step("And it is still ticked after going to the map and back", async () => {
+    await page.getByRole("link", { name: "View the map" }).click();
+    await page.waitForURL("/worldmap");
+    await page.goBack();
+    await page.waitForURL("/admin/worldmap");
+    await page.getByLabel("Find a country").fill(country);
+    await expect(box).toBeChecked();
+  });
+
   await test.step("Then the public map shows it", async () => {
     await page.goto("/worldmap?view=laura");
     await expect(
@@ -81,6 +97,53 @@ test("A signed-in admin can add and remove a country on the world map", async ({
     ).toBeVisible();
     await expect(page.locator("#main-content")).not.toContainText(country);
   });
+});
+
+test("A second tick stays ticked while the first one saves", async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const country = quickCountryFor[testInfo.project.name] ?? "Iceland";
+  const cam = page.getByRole("checkbox", {
+    name: `Cam has been to ${country}`,
+  });
+  const laura = page.getByRole("checkbox", {
+    name: `Laura has been to ${country}`,
+  });
+  const status = page.getByRole("status").filter({ hasText: /Saved|save/ });
+
+  await signInTo(page, "/admin/worldmap");
+  await page.getByLabel("Find a country").fill(country);
+  // A retry starts from whatever an earlier attempt left
+  for (const box of [cam, laura]) {
+    if (await box.isChecked()) {
+      await box.uncheck();
+      await expect(status).toContainText("hasn't been");
+    }
+  }
+
+  // Hold back both saves until both boxes are ticked, then let through only
+  // the first, to see the page before the second one finishes
+  const releases: (() => void)[] = [];
+  const held = [0, 1].map(
+    () => new Promise<void>((resolve) => releases.push(resolve)),
+  );
+  let saves = 0;
+  await page.route("**/admin/worldmap", async (route) => {
+    if (route.request().method() === "POST") await held[saves++];
+    await route.continue();
+  });
+
+  await cam.check();
+  await laura.check();
+  releases[0]();
+  await expect(status).toHaveText(`Saved: Cam has been to ${country}.`);
+  await expect(laura).toBeChecked();
+
+  releases[1]();
+  await expect(status).toHaveText(`Saved: Laura has been to ${country}.`);
+  await expect(cam).toBeChecked();
+  await expect(laura).toBeChecked();
 });
 
 test.describe("A signed-in admin browsing the countries by continent", () => {

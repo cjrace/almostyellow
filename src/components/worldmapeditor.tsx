@@ -161,9 +161,10 @@ export default function WorldMapEditor({
 
     try {
       const saved = await setCountryVisited(code, traveller, visited);
+      // Only this person's tick, as a save for the other may be on its way
       setVisits((current) => ({
         ...current,
-        [code]: { cam: saved.cam, laura: saved.laura },
+        [code]: { ...current[code], [traveller]: saved[traveller] },
       }));
       setMessage(
         `Saved: ${travellerNames[traveller]} ${visited ? "has been" : "hasn't been"} to ${name}.`,

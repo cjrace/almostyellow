@@ -12,6 +12,8 @@ vi.mock("@/auth", () => ({
   requireAuth: () => Promise.resolve({ uid: users.alice.uid }),
 }));
 
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
 const { readVisitedCountries, setCountryVisited } =
   await import("@/services/worldmap");
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Box,
   Group,
@@ -16,6 +17,7 @@ import {
   countryName,
   describeVisit,
   isCountryCode,
+  isMapView,
   statusInView,
   statusLabels,
   statusOf,
@@ -39,7 +41,6 @@ export interface MapRegion {
 
 interface WorldMapProps {
   visits: CountryVisits[];
-  initialView: MapView;
   regions: MapRegion[];
   // The outlines from worldmapshapes.tsx, drawn on the server
   children: React.ReactNode;
@@ -175,13 +176,11 @@ function CountryList({ title, names }: { title: string; names: string[] }) {
   );
 }
 
-export default function WorldMap({
-  visits,
-  initialView,
-  regions,
-  children,
-}: WorldMapProps) {
-  const [view, setView] = useState<MapView>(initialView);
+export default function WorldMap({ visits, regions, children }: WorldMapProps) {
+  // The view lives in the address, so it can be shared and is still there
+  // after going back
+  const viewParam = useSearchParams().get("view");
+  const view: MapView = isMapView(viewParam) ? viewParam : "combined";
   const [regionValue, setRegionValue] = useState(regions[0].value);
   const [picked, setPicked] = useState<string | null>(null);
   const [pointedAt, setPointedAt] = useState<string | null>(null);
@@ -232,12 +231,11 @@ export default function WorldMap({
 
   function changeView(value: string) {
     const next = value as MapView;
-    setView(next);
-    // Keep the view in the address, so it can be shared
     const url = new URL(window.location.href);
     if (next === "combined") url.searchParams.delete("view");
     else url.searchParams.set("view", next);
-    window.history.replaceState(window.history.state, "", url);
+    // Next.js only picks up the new address if the state isn't its own
+    window.history.replaceState(null, "", url);
   }
 
   const shown = pointedAt ?? picked;

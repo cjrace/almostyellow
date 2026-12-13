@@ -1,6 +1,7 @@
 "use server";
 
 import { FieldValue } from "firebase-admin/firestore";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/auth";
 import { adminDb } from "@/firebase/admin";
 import { CountryVisitChange } from "@/firebase/records";
@@ -60,7 +61,7 @@ export async function setCountryVisited(
   const ref = adminDb().collection(COLLECTION).doc(change.code);
 
   try {
-    return await adminDb().runTransaction(async (tx) => {
+    const saved = await adminDb().runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       const stored = (snapshot.data() ?? {}) as StoredVisits;
       const visits: CountryVisits = {
@@ -81,6 +82,12 @@ export async function setCountryVisited(
       }
       return visits;
     });
+
+    // Also drops the browser's copies of these pages, so going back to one
+    // shows the change
+    revalidatePath("/worldmap");
+    revalidatePath("/admin/worldmap");
+    return saved;
   } catch (error) {
     console.error("Database Error:", error);
     throw new Error("Failed to update the visited countries.", {
