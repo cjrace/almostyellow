@@ -48,6 +48,13 @@ export function statusOf(visits: {
   return "none";
 }
 
+// A country's status in one view. Looking at one person's countries, a
+// country they shared counts as theirs and one they didn't as not visited.
+export function statusInView(status: VisitStatus, view: MapView): VisitStatus {
+  if (view === "combined" || status === "none") return status;
+  return status === "both" || status === view ? view : "none";
+}
+
 // How a status reads, for the legend, the country details and the lists
 export const statusLabels: Record<VisitStatus, string> = {
   both: "Both of us",

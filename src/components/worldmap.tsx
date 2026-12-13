@@ -16,6 +16,7 @@ import {
   countryName,
   describeVisit,
   isCountryCode,
+  statusInView,
   statusLabels,
   statusOf,
   travellerNames,
@@ -52,6 +53,13 @@ const viewOptions: { value: MapView; label: string }[] = [
 
 // Fills for each status, matching the patterns below. Cam's stripes lean one
 // way and Laura's the other, so they differ by more than colour.
+const mapFills: Record<VisitStatus, string> = {
+  both: "url(#wm-both)",
+  cam: "url(#wm-cam)",
+  laura: "url(#wm-laura)",
+  none: "var(--wm-land)",
+};
+
 const legendFills: Record<VisitStatus, string> = {
   both: "url(#wm-legend-both)",
   cam: "url(#wm-legend-cam)",
@@ -233,6 +241,16 @@ export default function WorldMap({
   }
 
   const shown = pointedAt ?? picked;
+  // The picked country is drawn again on top so its edge isn't hidden. The
+  // copy only gets the styles that don't depend on the view, so its fill is
+  // set here.
+  const shownStatus = shown ? statusInView(statusFor(shown), view) : "none";
+  const highlight = shown
+    ? `#wm-country-${shown}, #wm-marker-${shown} { fill: ${mapFills[shownStatus]}; stroke: var(--mantine-color-text); stroke-width: 2.5px; }` +
+      (shownStatus === "none"
+        ? ""
+        : ` #wm-marker-${shown} { display: inline; }`)
+    : "";
 
   // The legend for this view, with how many countries each style covers
   const legend: { status: VisitStatus; label: string; count?: number }[] =
@@ -330,7 +348,7 @@ export default function WorldMap({
           {children}
           {shown ? (
             <>
-              <style>{`#wm-country-${shown}, #wm-marker-${shown} { stroke: var(--mantine-color-text); stroke-width: 2.5px; }`}</style>
+              <style>{highlight}</style>
               <use href={`#wm-country-${shown}`} className={styles.highlight} />
               <use href={`#wm-marker-${shown}`} className={styles.highlight} />
             </>

@@ -7,6 +7,7 @@ import {
   describeVisit,
   isCountryCode,
   isMapView,
+  statusInView,
   statusOf,
 } from "@/worldmap/visits";
 
@@ -87,6 +88,16 @@ describe("visits", () => {
     expect(statusOf({ cam: true, laura: false })).toBe("cam");
     expect(statusOf({ cam: false, laura: true })).toBe("laura");
     expect(statusOf({ cam: false, laura: false })).toBe("none");
+  });
+
+  it("counts a shared country as each person's in their own view", () => {
+    expect(statusInView("both", "combined")).toBe("both");
+    expect(statusInView("both", "cam")).toBe("cam");
+    expect(statusInView("both", "laura")).toBe("laura");
+    expect(statusInView("cam", "cam")).toBe("cam");
+    expect(statusInView("cam", "laura")).toBe("none");
+    expect(statusInView("laura", "cam")).toBe("none");
+    expect(statusInView("none", "cam")).toBe("none");
   });
 
   it("describes a country in words", () => {
