@@ -18,13 +18,13 @@ async function signInTo(page: Page, path: string) {
 }
 
 // Each rating is a set of radio buttons labelled with their values. The
-// whisky rating goes up to 5 and the price up to 3, so the price comes second.
+// price goes up to 3 and the whisky rating up to 5, so the rating comes second.
 // The radio buttons themselves are hidden, so this clicks the symbol that is
 // their label.
 async function rate(page: Page, rating: number, price: number) {
   const radios = [
-    page.getByRole("radio", { name: String(rating), exact: true }).first(),
-    page.getByRole("radio", { name: String(price), exact: true }).last(),
+    page.getByRole("radio", { name: String(price), exact: true }).first(),
+    page.getByRole("radio", { name: String(rating), exact: true }).last(),
   ];
   for (const radio of radios) {
     const id = await radio.getAttribute("id");
