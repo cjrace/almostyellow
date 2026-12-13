@@ -357,6 +357,8 @@ export default function WorldMap({
       </div>
 
       <Text id="wm-details" role="status" size="sm" mih="1.5em">
+        {/* Always says who has been, whichever view is showing, so picking a
+            country left blank in Cam's view can still say Laura has been */}
         {shown
           ? describeVisit(shown, statusFor(shown))
           : "Point at or tap a country to see who has been."}

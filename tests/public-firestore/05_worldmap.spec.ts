@@ -91,6 +91,18 @@ test.describe("A visitor to the world map", () => {
     await expect(details).toHaveText("Australia: neither of us has been yet");
   });
 
+  test("still sees who has been in one person's view", async ({ page }) => {
+    // Brazil is blank in Cam's view, but the details still say Laura has been
+    await page.goto("/worldmap?view=cam");
+    const brazil = map(page).locator('path[data-code="BR"]');
+    await expect(brazil).toHaveAttribute("data-status", "laura");
+    await expect(brazil).not.toHaveCSS("fill", /url/);
+    await brazil.click();
+    await expect(page.locator("#wm-details")).toHaveText(
+      "Brazil: Laura has been",
+    );
+  });
+
   test("can zoom into Europe and tap a country too small for the world map", async ({
     page,
   }) => {
