@@ -50,7 +50,7 @@ To see screenshots, traces and each step of an end-to-end test, open the report 
 | `unit/`             | Unit tests. Firestore and sign-in are replaced with stand-ins, so these need nothing else running.                          |
 | `firebase/`         | Firebase emulator tests, plus the made-up records (`fixtures.ts`, `cocktails.ts`) and the code that loads them (`seed.ts`). |
 | `public/`           | End-to-end tests of pages anyone can use without Firebase, such as the games and the decision maker.                        |
-| `public-firestore/` | End-to-end tests of public pages that read from Firebase: the whisky journal, film list and cocktails.                      |
+| `public-firestore/` | End-to-end tests of public pages that read from Firebase: the whisky journal, film list, world map and cocktails.           |
 | `admin/`            | End-to-end tests of the signed-in admin area, including sign-in itself.                                                     |
 | `reporters/`        | The summary printed at the end of the end-to-end stage.                                                                     |
 | `global-setup.ts`   | Loads the made-up users and records into the emulators before the end-to-end tests start.                                   |

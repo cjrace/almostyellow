@@ -8,6 +8,7 @@ import {
   IconBeach,
   IconGlass,
   IconMovie,
+  IconWorld,
 } from "@tabler/icons-react";
 
 export const metadata: Metadata = {
@@ -46,6 +47,15 @@ export default function Admin() {
             href="/admin/holidays"
           >
             Our holidays!
+          </ButtonLink>
+
+          <ButtonLink
+            leftSection={<IconWorld />}
+            variant="default"
+            size="xl"
+            href="/admin/worldmap"
+          >
+            Update the world map
           </ButtonLink>
 
           <ButtonLink

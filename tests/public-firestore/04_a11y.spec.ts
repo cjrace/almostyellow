@@ -10,6 +10,7 @@ const publicRoutes = [
   "/whiskyjournal",
   "/films",
   "/cocktails",
+  "/worldmap",
   "/tools",
   "/tools/word-counter",
   "/games/uno-tracker",
@@ -109,6 +110,18 @@ for (const scheme of schemes) {
         .fill("Pizza\nCurry\nFish and chips");
       await page.getByRole("button", { name: "Make a decision" }).click();
       await expect(page.getByTestId("choice_made")).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+    });
+
+    test("World map passes accessibility checks in one person's view, zoomed in, with a country picked", async ({
+      page,
+    }) => {
+      await page.goto("/worldmap?view=cam");
+      await page.getByText("Europe", { exact: true }).click();
+      await page.locator('circle[data-code="SM"]').click();
+      await expect(page.locator("#wm-details")).toHaveText(
+        "San Marino: Cam has been",
+      );
       await expectNoUnexpectedAxeViolations(page);
     });
 

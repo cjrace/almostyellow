@@ -1,0 +1,106 @@
+/* The world map at /worldmap. Countries carry data-status (who has been) and
+   the map carries data-view (whose countries to show), so changing the view
+   only changes one attribute. The patterns are drawn in worldmap.tsx. */
+
+/* Holds the colours, for the legend as well as the map */
+.root {
+  --wm-cam: light-dark(#c2410c, var(--mantine-color-orange-5));
+  --wm-laura: light-dark(
+    var(--mantine-color-blue-8),
+    var(--mantine-color-blue-4)
+  );
+  --wm-land: light-dark(
+    var(--mantine-color-gray-2),
+    var(--mantine-color-dark-5)
+  );
+  --wm-border: light-dark(
+    var(--mantine-color-gray-6),
+    var(--mantine-color-dark-2)
+  );
+}
+
+.frame {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
+}
+
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Taps pick a country straight away, without waiting for a double tap */
+  touch-action: manipulation;
+}
+
+.ocean {
+  fill: light-dark(var(--mantine-color-blue-0), var(--mantine-color-dark-7));
+}
+
+.land,
+.country {
+  fill: var(--wm-land);
+  stroke: var(--wm-border);
+  stroke-width: 0.6px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.country {
+  cursor: pointer;
+}
+
+.marker {
+  display: none;
+  r: var(--wm-marker-r, 9px);
+  stroke: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+/* Cam's countries */
+.map[data-view="combined"] [data-status="cam"],
+.map[data-view="cam"] [data-status="cam"],
+.map[data-view="cam"] [data-status="both"] {
+  display: inline;
+  fill: url(#wm-cam);
+}
+
+/* Laura's countries */
+.map[data-view="combined"] [data-status="laura"],
+.map[data-view="laura"] [data-status="laura"],
+.map[data-view="laura"] [data-status="both"] {
+  display: inline;
+  fill: url(#wm-laura);
+}
+
+/* Countries we've both been to */
+.map[data-view="combined"] [data-status="both"] {
+  display: inline;
+  fill: url(#wm-both);
+}
+
+.stripeBackground {
+  fill: var(--wm-land);
+}
+
+.camStripe {
+  stroke: var(--wm-cam);
+}
+
+.lauraStripe {
+  stroke: var(--wm-laura);
+}
+
+/* The country picked or pointed at is drawn again on top, with a thick edge
+   set in worldmap.tsx */
+.highlight {
+  pointer-events: none;
+}
+
+.swatch {
+  flex: none;
+  border: 1px solid var(--wm-border);
+  border-radius: var(--mantine-radius-xs);
+}

@@ -347,6 +347,25 @@ describe("timestamps", () => {
   );
 });
 
+// Anyone can read the world map's countries, but even an authorised browser
+// must change them through the server actions in src/services/worldmap.ts
+test("visited countries can be read by anyone but changed by no browser", async () => {
+  for (const db of [anonymous(), signedInAs(users.alice.uid)]) {
+    await assertSucceeds(getDocs(collection(db, "visitedCountries")));
+    await assertFails(
+      setDoc(doc(db, "visitedCountries", "DE"), {
+        cam: true,
+        laura: false,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db, "visitedCountries", "GB"), { cam: false }),
+    );
+    await assertFails(deleteDoc(doc(db, "visitedCountries", "GB")));
+  }
+});
+
 // Even an authorised browser must use the validated Uno server actions.
 test("Uno documents, events and device leases refuse direct browser access", async () => {
   for (const path of [

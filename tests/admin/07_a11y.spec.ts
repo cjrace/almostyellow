@@ -45,6 +45,7 @@ for (const scheme of schemes) {
         "/admin/whiskyjournal/add",
         "/admin/whiskyjournal/[id]/edit",
         "/admin/holidays",
+        "/admin/worldmap",
       ]) {
         await test.step(route, async () => {
           await page.goto(url(route));

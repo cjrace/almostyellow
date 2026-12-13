@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { CountryVisitChange } from "@/firebase/records";
+import { countries } from "@/worldmap/countries";
+import { background, regions, shapes, sphere } from "@/worldmap/shapes";
+import {
+  countryName,
+  describeVisit,
+  isCountryCode,
+  isMapView,
+  statusOf,
+} from "@/worldmap/visits";
+
+// The map data is written by scripts/generate-world-map.mts. These check the
+// two files it writes still agree, and the helpers the pages share.
+
+function parseViewBox(viewBox: string) {
+  const [x, y, width, height] = viewBox.split(" ").map(Number);
+  return { x, y, width, height };
+}
+
+describe("map data", () => {
+  it("has one shape for each country, and one country for each shape", () => {
+    const countryCodes = countries.map(({ code }) => code);
+    const shapeCodes = shapes.map(({ code }) => code);
+    expect(new Set(countryCodes).size).toBe(countryCodes.length);
+    expect(new Set(shapeCodes).size).toBe(shapeCodes.length);
+    expect([...shapeCodes].sort()).toEqual([...countryCodes].sort());
+  });
+
+  it("names every country by a two-letter code", () => {
+    for (const { code, name } of countries) {
+      expect(code).toMatch(/^[A-Z]{2}$/);
+      expect(name.trim()).not.toBe("");
+      // Natural Earth's shortened names, like "Bosnia and Herz.", are replaced
+      expect(name).not.toMatch(/\./);
+    }
+  });
+
+  it("lists the countries in name order", () => {
+    const names = countries.map(({ name }) => name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
+  });
+
+  it("includes the smallest countries and places they disagree about", () => {
+    for (const code of ["AD", "LI", "MC", "SM", "VA", "MT", "SG", "XK"]) {
+      expect(isCountryCode(code)).toBe(true);
+    }
+  });
+
+  it("gives very small countries a marker on the map", () => {
+    const world = parseViewBox(regions.world);
+    for (const code of ["AD", "LI", "MC", "SM", "VA"]) {
+      const marker = shapes.find((shape) => shape.code === code)?.marker;
+      expect(marker, code).toBeDefined();
+      const [x, y] = marker ?? [-1, -1];
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(world.width);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(world.height);
+    }
+  });
+
+  it("draws every shape as an SVG path", () => {
+    for (const d of [sphere, ...background, ...shapes.map((s) => s.d)]) {
+      expect(d).toMatch(/^M[-\d]/);
+      expect(d).toMatch(/^[MlzZ\d\s-]+$/);
+    }
+  });
+
+  it("has regions inside the world", () => {
+    const world = parseViewBox(regions.world);
+    for (const viewBox of Object.values(regions)) {
+      const region = parseViewBox(viewBox);
+      expect(region.width).toBeGreaterThan(0);
+      expect(region.height).toBeGreaterThan(0);
+      expect(region.x).toBeGreaterThanOrEqual(0);
+      expect(region.y).toBeGreaterThanOrEqual(0);
+      expect(region.x + region.width).toBeLessThanOrEqual(world.width);
+      expect(region.y + region.height).toBeLessThanOrEqual(world.height);
+    }
+  });
+});
+
+describe("visits", () => {
+  it("works out who has been", () => {
+    expect(statusOf({ cam: true, laura: true })).toBe("both");
+    expect(statusOf({ cam: true, laura: false })).toBe("cam");
+    expect(statusOf({ cam: false, laura: true })).toBe("laura");
+    expect(statusOf({ cam: false, laura: false })).toBe("none");
+  });
+
+  it("describes a country in words", () => {
+    expect(describeVisit("FR", "both")).toBe(
+      "France: Cam and Laura have both been",
+    );
+    expect(describeVisit("PE", "cam")).toBe("Peru: Cam has been");
+    expect(describeVisit("JP", "laura")).toBe("Japan: Laura has been");
+    expect(describeVisit("DE", "none")).toBe(
+      "Germany: neither of us has been yet",
+    );
+    expect(countryName("BA")).toBe("Bosnia and Herzegovina");
+  });
+
+  it("only accepts the map's views", () => {
+    expect(isMapView("combined")).toBe(true);
+    expect(isMapView("cam")).toBe(true);
+    expect(isMapView("laura")).toBe(true);
+    expect(isMapView("both")).toBe(false);
+    expect(isMapView(["cam"])).toBe(false);
+    expect(isMapView(undefined)).toBe(false);
+  });
+
+  it("checks changes before they reach Firestore", () => {
+    expect(
+      CountryVisitChange.safeParse({
+        code: "FR",
+        traveller: "cam",
+        visited: true,
+      }).success,
+    ).toBe(true);
+    for (const change of [
+      { code: "ZZ", traveller: "cam", visited: true },
+      { code: "fr", traveller: "cam", visited: true },
+      { code: "FR/x", traveller: "cam", visited: true },
+      { code: "FR", traveller: "bob", visited: true },
+      { code: "FR", traveller: "cam", visited: "yes" },
+    ]) {
+      expect(CountryVisitChange.safeParse(change).success).toBe(false);
+    }
+  });
+});

@@ -29,6 +29,7 @@ Husky pre-commit hooks run Prettier automatically on staged files.
 CI (`.github/workflows/playwright.yml`) runs format, lint and unit tests, Firebase tests, and four Playwright shards in parallel. Each shard has its own emulators and 2 workers. A final job merges their reports and requires every shard to pass. `dep-comment.yml` tells Dependabot PRs to run `pnpm test` locally.
 
 `scripts/generate-card-svgs.mts` writes the card images in `public/images/cards`; rerun it after changing the card design.
+`scripts/generate-world-map.mts` writes the world map's country names and outlines in `src/worldmap/countries.ts` and `shapes.ts` (`node scripts/generate-world-map.mts`); rerun it after changing the projection, detail or names, and `tests/unit/worldmap.test.ts` checks the two files agree.
 `scripts/generate-uno-svgs.mts` does the same for the Uno faces in `public/images/uno` (`node scripts/generate-uno-svgs.mts`). `tests/unit/unogame_cards.test.ts` checks the images match the engine's cards.
 
 ## Dependencies
@@ -57,11 +58,11 @@ Screenshots for PR descriptions go on the long-lived `pr-assets` branch, in a fo
 
 - `src/app/` — Pages using App Router conventions
   - `(homepage)/` — Home page (route group, no URL segment)
-  - `admin/` — Protected admin area: whisky journal CRUD, film list CRUD, Chopin Liszt shopping list, holidays
-  - `cocktails/`, `films/`, `whiskyjournal/`, `games/`, `decisionmaker/` — Public-facing features
+  - `admin/` — Protected admin area: whisky journal CRUD, film list CRUD, world map countries, Chopin Liszt shopping list, holidays
+  - `cocktails/`, `films/`, `whiskyjournal/`, `worldmap/`, `games/`, `decisionmaker/` — Public-facing features
   - `games/` holds Boom Boom Pirate, Cow race, Irish Bingo, Red or Black, Snakes and Ladders, Suits, the Uno tracker, online Uno and the quiz buzzer. Both Uno pages and the buzzer use Firestore
 - `src/components/` — All React components in a flat structure (no subdirectories)
-- `src/services/` — Server-side data functions for the whisky journal, film list and cocktails, using Firestore through the Admin SDK
+- `src/services/` — Server-side data functions for the whisky journal, film list, world map and cocktails, using Firestore through the Admin SDK
 - `src/actions/` — Next.js server actions (`signInAction.ts`, `signOutAction.ts`, `firestoreTokenAction.ts`)
 - `src/styles/` — Global CSS, CSS modules, and the Mantine theme (`acalat.tsx`)
 
@@ -78,6 +79,12 @@ Screenshots for PR descriptions go on the long-lived `pr-assets` branch, in a fo
 ### Whisky journal and film list (Firestore)
 
 Both are public, so `src/services/whiskyjournal.ts` and `src/services/filmlist.ts` read the `whiskies` and `films` collections on the server with the Admin SDK. The pages keep their existing snake_case shapes; the whisky journal's `last_edited` comes from `updatedAt`, and film years are stored as numbers. Changes go through the same files as server actions. The Admin SDK skips the Security Rules, so these check the input against the same limits as `firestore.rules`, and check IDs with `src/firebase/ids.ts` before using them in a document path. Keep the two in step; `tests/firebase/whiskyjournal.test.ts` and `filmlist.test.ts` test the actions against the emulator.
+
+### World map (Firestore)
+
+`/worldmap` shows the countries Cam and Laura have been to, and `/admin/worldmap` changes them. Each country anyone has been to is a `visitedCountries/{code}` document (ISO 3166 alpha-2, with `XK` for Kosovo) holding `cam`, `laura` and `updatedAt`; a country nobody has been to has none. `src/services/worldmap.ts` reads them on the server and changes them in a transaction, checking codes against the map's own list. The Security Rules let anyone read them but deny every browser write.
+
+The outlines are Natural Earth's 1:50m countries, simplified and drawn ahead of time by `scripts/generate-world-map.mts`, so the page needs no map library. `src/components/worldmapshapes.tsx` draws them on the server, keeping them out of the JavaScript bundle, with each country's code and status as data attributes. `src/components/worldmap.tsx` only changes the map's `data-view` (the `?view=` filter) and `viewBox` (World or Europe), and `src/styles/worldmap.module.css` colours countries from those. Cam's and Laura's countries have stripes leaning opposite ways and shared ones have both, so they differ by more than colour. Countries too small to tap get a dot once someone has been there. Keyboard and screen reader users get the same information from the lists under the map.
 
 ### Cocktails (Firestore)
 
