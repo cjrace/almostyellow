@@ -169,7 +169,12 @@ export default function WorldMapEditor({
         `Saved: ${travellerNames[traveller]} ${visited ? "has been" : "hasn't been"} to ${name}.`,
       );
     } catch {
-      setVisits((current) => ({ ...current, [code]: before }));
+      // Put back only this person's tick, as a save for the other person may
+      // have finished in the meantime
+      setVisits((current) => ({
+        ...current,
+        [code]: { ...current[code], [traveller]: before[traveller] },
+      }));
       setMessage(
         `Couldn't save ${name} for ${travellerNames[traveller]}. Please try again.`,
       );
