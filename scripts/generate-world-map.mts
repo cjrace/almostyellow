@@ -13,6 +13,7 @@ import { geoEqualEarth, geoPath } from "d3-geo";
 import { feature, merge } from "topojson-client";
 import { presimplify, quantile, simplify } from "topojson-simplify";
 import countryCodes from "i18n-iso-countries";
+import { continents, countries as countryFacts } from "countries-list";
 import type { Topology, GeometryCollection } from "topojson-specification";
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 
@@ -185,9 +186,29 @@ for (const [code, geometries] of groups) {
 }
 shapes.sort((a, b) => a.code.localeCompare(b.code));
 
+// Continents come from the countries-list package. Where a country spans two,
+// it follows that list (Turkey and the Caucasus in Asia, Cyprus in Europe),
+// apart from these. Islands far from any continent go with the one their
+// list gives, so the French Southern Territories are in Antarctica.
+const continentOverrides: Record<string, keyof typeof continents> = {
+  // Most of its people, and its capital, are in Europe
+  RU: "EU",
+};
+
+function continentFor(code: string) {
+  const key =
+    continentOverrides[code] ??
+    countryFacts[code as keyof typeof countryFacts]?.continent;
+  if (!key) throw new Error(`No continent for ${code}`);
+  return continents[key];
+}
+
 const countries = [...names]
-  .map(([code, name]) => ({ code, name }))
+  .map(([code, name]) => ({ code, name, continent: continentFor(code) }))
   .sort((a, b) => a.name.localeCompare(b.name, "en"));
+const continentNames = Object.values(continents).sort((a, b) =>
+  a.localeCompare(b, "en"),
+);
 
 // The part of the map each region button shows, as an SVG viewBox
 function viewBoxFor(west: number, south: number, east: number, north: number) {
@@ -218,9 +239,17 @@ const header = `// Written by scripts/generate-world-map.mts from Natural Earth'
 writeFileSync(
   join(outDir, "countries.ts"),
   `${header}
+export const continents = ${JSON.stringify(continentNames, null, 2)} as const;
+
+export type Continent = (typeof continents)[number];
+
 // Every country on the map, by ISO 3166 alpha-2 code, in name order. Kosovo
 // uses XK, the code most services use for it.
-export const countries: readonly { code: string; name: string }[] = ${JSON.stringify(countries, null, 2)};
+export const countries: readonly {
+  code: string;
+  name: string;
+  continent: Continent;
+}[] = ${JSON.stringify(countries, null, 2)};
 `,
 );
 

@@ -126,6 +126,9 @@ importers:
       '@typescript-eslint/parser':
         specifier: ^8.75.0
         version: 8.75.0(eslint@10.13.0(supports-color@7.2.0))(supports-color@8.1.1)(typescript@6.0.3)
+      countries-list:
+        specifier: ^3.4.1
+        version: 3.4.1
       d3-geo:
         specifier: ^3.1.2
         version: 3.1.2
@@ -2082,6 +2085,9 @@ packages:
   cors@2.8.6:
     resolution: {integrity: sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==}
     engines: {node: '>= 0.10'}
+
+  countries-list@3.4.1:
+    resolution: {integrity: sha512-sKLGAZD5EAdzQwQ19vOp/9u33MTjmZ0CkdXPYtp/An6cyIlJ/E8TwGf2FcPe1AnzHO+h7nbTfoHyXIi58Hpa+Q==}
 
   crc-32@1.2.2:
     resolution: {integrity: sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==}
@@ -6536,6 +6542,8 @@ snapshots:
     dependencies:
       object-assign: 4.1.1
       vary: 1.1.2
+
+  countries-list@3.4.1: {}
 
   crc-32@1.2.2: {}
 

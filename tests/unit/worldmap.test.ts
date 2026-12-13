@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CountryVisitChange } from "@/firebase/records";
-import { countries } from "@/worldmap/countries";
+import { continents, countries } from "@/worldmap/countries";
 import { background, regions, shapes, sphere } from "@/worldmap/shapes";
 import {
   countryName,
@@ -35,6 +35,19 @@ describe("map data", () => {
       // Natural Earth's shortened names, like "Bosnia and Herz.", are replaced
       expect(name).not.toMatch(/\./);
     }
+  });
+
+  it("puts every country in a continent", () => {
+    const continentOf = (code: string) =>
+      countries.find((country) => country.code === code)?.continent;
+    for (const { continent } of countries) {
+      expect(continents).toContain(continent);
+    }
+    expect(continentOf("RU")).toBe("Europe");
+    expect(continentOf("TR")).toBe("Asia");
+    expect(continentOf("XK")).toBe("Europe");
+    expect(continentOf("GL")).toBe("North America");
+    expect(continentOf("AQ")).toBe("Antarctica");
   });
 
   it("lists the countries in name order", () => {

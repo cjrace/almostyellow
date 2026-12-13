@@ -29,7 +29,7 @@ Husky pre-commit hooks run Prettier automatically on staged files.
 CI (`.github/workflows/playwright.yml`) runs format, lint and unit tests, Firebase tests, and four Playwright shards in parallel. Each shard has its own emulators and 2 workers. A final job merges their reports and requires every shard to pass. `dep-comment.yml` tells Dependabot PRs to run `pnpm test` locally.
 
 `scripts/generate-card-svgs.mts` writes the card images in `public/images/cards`; rerun it after changing the card design.
-`scripts/generate-world-map.mts` writes the world map's country names and outlines in `src/worldmap/countries.ts` and `shapes.ts` (`node scripts/generate-world-map.mts`); rerun it after changing the projection, detail or names, and `tests/unit/worldmap.test.ts` checks the two files agree.
+`scripts/generate-world-map.mts` writes the world map's country names, continents (from `countries-list`) and outlines in `src/worldmap/countries.ts` and `shapes.ts` (`node scripts/generate-world-map.mts`); rerun it after changing the projection, detail or names, and `tests/unit/worldmap.test.ts` checks the two files agree.
 `scripts/generate-uno-svgs.mts` does the same for the Uno faces in `public/images/uno` (`node scripts/generate-uno-svgs.mts`). `tests/unit/unogame_cards.test.ts` checks the images match the engine's cards.
 
 ## Dependencies
@@ -82,7 +82,7 @@ Both are public, so `src/services/whiskyjournal.ts` and `src/services/filmlist.t
 
 ### World map (Firestore)
 
-`/worldmap` shows the countries Cam and Laura have been to, and `/admin/worldmap` changes them. Each country anyone has been to is a `visitedCountries/{code}` document (ISO 3166 alpha-2, with `XK` for Kosovo) holding `cam`, `laura` and `updatedAt`; a country nobody has been to has none. `src/services/worldmap.ts` reads them on the server and changes them in a transaction, checking codes against the map's own list. The Security Rules let anyone read them but deny every browser write.
+`/worldmap` shows the countries Cam and Laura have been to, and `/admin/worldmap` changes them, grouped by continent with a filter for the countries neither has been to. Each country anyone has been to is a `visitedCountries/{code}` document (ISO 3166 alpha-2, with `XK` for Kosovo) holding `cam`, `laura` and `updatedAt`; a country nobody has been to has none. `src/services/worldmap.ts` reads them on the server and changes them in a transaction, checking codes against the map's own list. The Security Rules let anyone read them but deny every browser write.
 
 The outlines are Natural Earth's 1:50m countries, simplified and drawn ahead of time by `scripts/generate-world-map.mts`, so the page needs no map library. `src/components/worldmapshapes.tsx` draws them on the server, keeping them out of the JavaScript bundle, with each country's code and status as data attributes. `src/components/worldmap.tsx` only changes the map's `data-view` (the `?view=` filter) and `viewBox` (World or Europe), and `src/styles/worldmap.module.css` colours countries from those. Cam's and Laura's countries have stripes leaning opposite ways and shared ones have both, so they differ by more than colour. Countries too small to tap get a dot once someone has been there. Keyboard and screen reader users get the same information from the lists under the map.
 

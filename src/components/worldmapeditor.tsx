@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import {
+  Accordion,
+  Box,
   Checkbox,
   Group,
+  SegmentedControl,
   Stack,
-  Switch,
   Table,
   Text,
   TextInput,
 } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { setCountryVisited } from "@/services/worldmap";
-import { countries } from "@/worldmap/countries";
+import { continents, countries } from "@/worldmap/countries";
 import {
   travellerNames,
   travellers,
@@ -21,6 +23,17 @@ import {
 } from "@/worldmap/visits";
 
 type Visits = Record<string, { cam: boolean; laura: boolean }>;
+type Country = (typeof countries)[number];
+
+// Which countries to list: all, those either of us has been to, or those
+// neither of us has
+type Filter = "all" | "visited" | "unvisited";
+
+const filterOptions: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "visited", label: "Been to" },
+  { value: "unvisited", label: "Not been yet" },
+];
 
 // Accents and case don't matter when searching, so "aland" finds Åland
 function simplify(text: string) {
@@ -30,7 +43,64 @@ function simplify(text: string) {
     .toLowerCase();
 }
 
-// Ticks who has been to each country. Each tick is saved straight away.
+function CountryTable({
+  label,
+  rows,
+  withContinent,
+  visitsFor,
+  onChange,
+}: {
+  label: string;
+  rows: readonly Country[];
+  withContinent: boolean;
+  visitsFor: (code: string) => { cam: boolean; laura: boolean };
+  onChange: (country: Country, traveller: Traveller, visited: boolean) => void;
+}) {
+  return (
+    <Table striped highlightOnHover aria-label={label}>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th scope="col">Country</Table.Th>
+          {travellers.map((traveller) => (
+            <Table.Th key={traveller} scope="col" ta="center" w="5rem">
+              {travellerNames[traveller]}
+            </Table.Th>
+          ))}
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {rows.map((country) => (
+          <Table.Tr key={country.code}>
+            <Table.Th scope="row" fw="normal">
+              {country.name}
+              {withContinent ? (
+                <Text component="span" display="block" size="xs" c="dimmed">
+                  {country.continent}
+                </Text>
+              ) : null}
+            </Table.Th>
+            {travellers.map((traveller) => (
+              <Table.Td key={traveller}>
+                <Group justify="center">
+                  <Checkbox
+                    aria-label={`${travellerNames[traveller]} has been to ${country.name}`}
+                    checked={visitsFor(country.code)[traveller]}
+                    onChange={(event) => {
+                      onChange(country, traveller, event.currentTarget.checked);
+                    }}
+                  />
+                </Group>
+              </Table.Td>
+            ))}
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
+// Ticks who has been to each country, by continent. Each tick is saved
+// straight away.
 export default function WorldMapEditor({
   visits: initialVisits,
 }: {
@@ -43,24 +113,36 @@ export default function WorldMapEditor({
   );
   const [saving, setSaving] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
-  const [visitedOnly, setVisitedOnly] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  // Countries changed since the filter or search last changed stay listed,
+  // so a box doesn't vanish while it has focus
+  const [kept, setKept] = useState<Set<string>>(() => new Set());
+  const [opened, setOpened] = useState<string[]>([]);
   const [message, setMessage] = useState("");
 
   const visitsFor = (code: string) =>
     visits[code] ?? { cam: false, laura: false };
-  const count = (traveller: Traveller) =>
-    Object.values(visits).filter((visit) => visit[traveller]).length;
+  const count = (traveller: Traveller, list: readonly Country[]) =>
+    list.filter(({ code }) => visitsFor(code)[traveller]).length;
 
   const query = simplify(search.trim());
+  const matchesFilter = ({ code }: Country) => {
+    if (filter === "all" || kept.has(code)) return true;
+    const { cam, laura } = visitsFor(code);
+    return filter === "visited" ? cam || laura : !cam && !laura;
+  };
   const shown = countries.filter(
-    ({ code, name }) =>
-      simplify(name).includes(query) &&
-      (!visitedOnly || visitsFor(code).cam || visitsFor(code).laura),
+    (country) =>
+      simplify(country.name).includes(query) && matchesFilter(country),
   );
 
+  function changeFilter(value: string) {
+    setFilter(value as Filter);
+    setKept(new Set());
+  }
+
   async function change(
-    code: string,
-    name: string,
+    { code, name }: Country,
     traveller: Traveller,
     visited: boolean,
   ) {
@@ -69,6 +151,7 @@ export default function WorldMapEditor({
     // finish before starting another for the same box
     if (saving.has(key)) return;
     const before = visitsFor(code);
+    setKept((current) => new Set(current).add(code));
     setVisits((current) => ({
       ...current,
       [code]: { ...before, [traveller]: visited },
@@ -99,11 +182,20 @@ export default function WorldMapEditor({
     }
   }
 
+  const onChange = (
+    country: Country,
+    traveller: Traveller,
+    visited: boolean,
+  ) => {
+    void change(country, traveller, visited);
+  };
+
   return (
     <Stack gap="md">
       <Text>
-        Cam has been to {count("cam")} countries and Laura to {count("laura")}.
-        Changes are saved as soon as you tick or untick a box.
+        Cam has been to {count("cam", countries)} countries and Laura to{" "}
+        {count("laura", countries)}. Changes are saved as soon as you tick or
+        untick a box.
       </Text>
 
       <Group align="flex-end">
@@ -113,70 +205,86 @@ export default function WorldMapEditor({
           value={search}
           onChange={(event) => {
             setSearch(event.currentTarget.value);
+            setKept(new Set());
           }}
-          style={{ flex: "1 1 16rem" }}
+          style={{ flex: "1 1 14rem" }}
         />
-        <Switch
-          label="Only countries we've been to"
-          checked={visitedOnly}
-          onChange={(event) => {
-            setVisitedOnly(event.currentTarget.checked);
-          }}
-          mb={8}
-        />
+        <Box>
+          <Text id="wm-filter-label" fw={500} size="sm" mb={4}>
+            Show
+          </Text>
+          <SegmentedControl
+            aria-labelledby="wm-filter-label"
+            value={filter}
+            onChange={changeFilter}
+            data={filterOptions}
+          />
+        </Box>
       </Group>
 
       <Text role="status" size="sm" mih="1.5em">
         {message}
       </Text>
 
-      <Table striped highlightOnHover stickyHeader>
-        <Table.Caption>
-          {shown.length === countries.length
-            ? `All ${String(countries.length)} countries`
-            : `${String(shown.length)} of ${String(countries.length)} countries`}
-        </Table.Caption>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th scope="col">Country</Table.Th>
-            {travellers.map((traveller) => (
-              <Table.Th key={traveller} scope="col" ta="center" w="6rem">
-                {travellerNames[traveller]}
-              </Table.Th>
-            ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {shown.map(({ code, name }) => (
-            <Table.Tr key={code}>
-              <Table.Th scope="row" fw="normal">
-                {name}
-              </Table.Th>
-              {travellers.map((traveller) => (
-                <Table.Td key={traveller}>
-                  <Group justify="center">
-                    <Checkbox
-                      aria-label={`${travellerNames[traveller]} has been to ${name}`}
-                      checked={visitsFor(code)[traveller]}
-                      onChange={(event) => {
-                        void change(
-                          code,
-                          name,
-                          traveller,
-                          event.currentTarget.checked,
-                        );
-                      }}
+      {query ? (
+        // Searching lists every match together, with its continent
+        shown.length > 0 ? (
+          <CountryTable
+            label="Matching countries"
+            rows={shown}
+            withContinent
+            visitsFor={visitsFor}
+            onChange={onChange}
+          />
+        ) : (
+          <Text c="dimmed">No countries match &quot;{search}&quot;.</Text>
+        )
+      ) : (
+        <Accordion
+          multiple
+          order={2}
+          value={opened}
+          onChange={setOpened}
+          variant="separated"
+        >
+          {continents.map((continent) => {
+            const all = countries.filter(
+              (country) => country.continent === continent,
+            );
+            const rows = shown.filter(
+              (country) => country.continent === continent,
+            );
+            return (
+              <Accordion.Item key={continent} value={continent}>
+                <Accordion.Control>
+                  <Text fw={500}>{continent}</Text>
+                  <Text size="sm" c="dimmed">
+                    Cam {count("cam", all)} of {all.length} · Laura{" "}
+                    {count("laura", all)} of {all.length}
+                  </Text>
+                </Accordion.Control>
+                <Accordion.Panel>
+                  {rows.length > 0 ? (
+                    <CountryTable
+                      label={`Countries in ${continent}`}
+                      rows={rows}
+                      withContinent={false}
+                      visitsFor={visitsFor}
+                      onChange={onChange}
                     />
-                  </Group>
-                </Table.Td>
-              ))}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-      {shown.length === 0 ? (
-        <Text c="dimmed">No countries match &quot;{search}&quot;.</Text>
-      ) : null}
+                  ) : (
+                    <Text c="dimmed" size="sm">
+                      {filter === "visited"
+                        ? `Neither of us has been anywhere in ${continent} yet.`
+                        : `We've been everywhere in ${continent}!`}
+                    </Text>
+                  )}
+                </Accordion.Panel>
+              </Accordion.Item>
+            );
+          })}
+        </Accordion>
+      )}
     </Stack>
   );
 }

@@ -83,15 +83,51 @@ test("A signed-in admin can add and remove a country on the world map", async ({
   });
 });
 
-test("Only countries we've been to can be shown", async ({ page }) => {
-  await signInTo(page, "/admin/worldmap");
-  await page.getByLabel("Only countries we've been to").check();
-  await expect(page.getByRole("rowheader", { name: "Peru" })).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "Germany" })).toBeHidden();
-  await expect(
-    page.getByRole("checkbox", { name: "Cam has been to Peru" }),
-  ).toBeChecked();
-  await expect(
-    page.getByRole("checkbox", { name: "Laura has been to Peru" }),
-  ).not.toBeChecked();
+test.describe("A signed-in admin browsing the countries by continent", () => {
+  test.beforeEach(async ({ page }) => {
+    await signInTo(page, "/admin/worldmap");
+  });
+
+  test("sees how many countries each of us has been to in a continent", async ({
+    page,
+  }) => {
+    // Cam has been to Peru in the fixtures, and Laura to Brazil
+    await expect(
+      page.getByRole("button", { name: /^South America/ }),
+    ).toContainText(/Cam 1 of \d+ · Laura 1 of \d+/);
+  });
+
+  test("can list only the countries we've been to", async ({ page }) => {
+    await page.getByText("Been to", { exact: true }).click();
+    await page.getByRole("button", { name: /^South America/ }).click();
+    const southAmerica = page.getByRole("table", {
+      name: "Countries in South America",
+    });
+    await expect(
+      southAmerica.getByRole("rowheader", { name: "Peru" }),
+    ).toBeVisible();
+    await expect(
+      southAmerica.getByRole("rowheader", { name: "Chile" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("checkbox", { name: "Cam has been to Peru" }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: "Laura has been to Peru" }),
+    ).not.toBeChecked();
+  });
+
+  test("can list only the countries neither of us has been to", async ({
+    page,
+  }) => {
+    await page.getByText("Not been yet", { exact: true }).click();
+    await page.getByRole("button", { name: /^Europe/ }).click();
+    const europe = page.getByRole("table", { name: "Countries in Europe" });
+    await expect(
+      europe.getByRole("rowheader", { name: "Germany" }),
+    ).toBeVisible();
+    await expect(europe.getByRole("rowheader", { name: "France" })).toHaveCount(
+      0,
+    );
+  });
 });
