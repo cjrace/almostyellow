@@ -5,10 +5,11 @@
 /* Holds the colours, for the legend as well as the map */
 .root {
   --wm-cam: light-dark(#c2410c, var(--mantine-color-orange-5));
-  --wm-laura: light-dark(
-    var(--mantine-color-blue-8),
-    var(--mantine-color-blue-4)
-  );
+  /* Cam is orange and Laura yellow. Bright yellow is too faint on the light
+     land, so there Laura's stripes get a dark gold edge. The stripes lean
+     opposite ways, so the two differ by more than colour. */
+  --wm-laura: var(--mantine-color-yellow-4);
+  --wm-laura-edge: light-dark(#a16207, var(--mantine-color-yellow-4));
   --wm-land: light-dark(
     var(--mantine-color-gray-2),
     var(--mantine-color-dark-5)
@@ -91,6 +92,10 @@
 
 .lauraStripe {
   stroke: var(--wm-laura);
+}
+
+.lauraEdge {
+  stroke: var(--wm-laura-edge);
 }
 
 /* The country picked or pointed at is drawn again on top, with a thick edge

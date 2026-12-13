@@ -71,7 +71,35 @@ const legendFills: Record<VisitStatus, string> = {
 // their own, as the map's stripes depend on how far it is zoomed in.
 function Patterns({ prefix, stripe }: { prefix: string; stripe: number }) {
   const width = stripe * 0.45;
-  const stripes = (id: string, angle: number, className: string) => (
+  const half = stripe / 2;
+  const camLine = (
+    <line
+      x1={half}
+      y1={0}
+      x2={half}
+      y2={stripe}
+      strokeWidth={width}
+      className={styles.camStripe}
+    />
+  );
+  // Laura's stripes are yellow with a darker edge, so they still stand out
+  // from light land. Drawn across the tile, as they cross Cam's in "both".
+  const lauraLines = (across: boolean) => {
+    const ends = across
+      ? { x1: 0, y1: half, x2: stripe, y2: half }
+      : { x1: half, y1: 0, x2: half, y2: stripe };
+    return (
+      <>
+        <line {...ends} strokeWidth={width} className={styles.lauraEdge} />
+        <line
+          {...ends}
+          strokeWidth={width * 0.55}
+          className={styles.lauraStripe}
+        />
+      </>
+    );
+  };
+  const pattern = (id: string, angle: number, lines: React.ReactNode) => (
     <pattern
       id={id}
       patternUnits="userSpaceOnUse"
@@ -84,51 +112,23 @@ function Patterns({ prefix, stripe }: { prefix: string; stripe: number }) {
         height={stripe}
         className={styles.stripeBackground}
       />
-      <line
-        x1={stripe / 2}
-        y1={0}
-        x2={stripe / 2}
-        y2={stripe}
-        strokeWidth={width}
-        className={className}
-      />
+      {lines}
     </pattern>
   );
 
   return (
     <defs>
-      {stripes(`${prefix}-cam`, 45, styles.camStripe)}
-      {stripes(`${prefix}-laura`, -45, styles.lauraStripe)}
+      {pattern(`${prefix}-cam`, 45, camLine)}
+      {pattern(`${prefix}-laura`, -45, lauraLines(false))}
       {/* Both people's stripes crossing */}
-      <pattern
-        id={`${prefix}-both`}
-        patternUnits="userSpaceOnUse"
-        width={stripe}
-        height={stripe}
-        patternTransform="rotate(45)"
-      >
-        <rect
-          width={stripe}
-          height={stripe}
-          className={styles.stripeBackground}
-        />
-        <line
-          x1={stripe / 2}
-          y1={0}
-          x2={stripe / 2}
-          y2={stripe}
-          strokeWidth={width}
-          className={styles.camStripe}
-        />
-        <line
-          x1={0}
-          y1={stripe / 2}
-          x2={stripe}
-          y2={stripe / 2}
-          strokeWidth={width}
-          className={styles.lauraStripe}
-        />
-      </pattern>
+      {pattern(
+        `${prefix}-both`,
+        45,
+        <>
+          {camLine}
+          {lauraLines(true)}
+        </>,
+      )}
     </defs>
   );
 }
