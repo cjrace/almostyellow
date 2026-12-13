@@ -131,17 +131,6 @@ export const WhiskyJournalAdd = ({
 
           <Stack>
             <Text fw={500}>
-              Rate the whisky
-              <span style={{ color: "red" }}> *</span>
-            </Text>
-
-            <WhiskyRatingScale />
-
-            <Rating mb="lg" size="xl" {...form.getInputProps("rating")} />
-          </Stack>
-
-          <Stack>
-            <Text fw={500}>
               How pricey is the whisky?
               <span style={{ color: "red" }}> *</span>
             </Text>
@@ -158,6 +147,17 @@ export const WhiskyJournalAdd = ({
               fullSymbol={<IconTaxPound size="2rem" />}
               {...form.getInputProps("price")}
             />
+          </Stack>
+
+          <Stack>
+            <Text fw={500}>
+              Rate the whisky
+              <span style={{ color: "red" }}> *</span>
+            </Text>
+
+            <WhiskyRatingScale />
+
+            <Rating mb="lg" size="xl" {...form.getInputProps("rating")} />
           </Stack>
 
           <Textarea
