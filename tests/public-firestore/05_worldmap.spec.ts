@@ -8,11 +8,35 @@ function map(page: Page) {
   return page.getByRole("img", { name: /World map of the countries/ });
 }
 
-function list(page: Page, heading: string | RegExp) {
+function listPanel(page: Page) {
+  return page.getByRole("tabpanel", { name: "List" });
+}
+
+// A country's row in the list
+function row(page: Page, country: string) {
+  return listPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: new RegExp(`^${country}`) });
+}
+
+// The Combined, Cam and Laura choice
+function whose(page: Page, name: string) {
   return page
-    .locator("div")
-    .filter({ has: page.getByRole("heading", { name: heading }) })
-    .last();
+    .getByRole("radiogroup", { name: "Whose countries" })
+    .getByText(name, { exact: true });
+}
+
+// Mouse clicks leave the pointer over the map, where its label follows the
+// mouse, so this moves it away to see the label a tap leaves
+async function moveAway(page: Page) {
+  await page.mouse.move(0, 0);
+}
+
+async function showRegion(page: Page, region: keyof typeof regions) {
+  await page
+    .getByRole("combobox", { name: "Part of the world" })
+    .selectOption(region);
+  await expect(map(page)).toHaveAttribute("viewBox", regions[region]);
 }
 
 test.describe("A visitor to the world map", () => {
@@ -27,51 +51,100 @@ test.describe("A visitor to the world map", () => {
 
     await expect(page).toHaveTitle("World map | Almost Yellow");
     await expect(page.locator("h1")).toHaveText("Where we've been");
+    // The totals come first, in words for screen readers
+    await expect(page.getByTestId("wm-totals")).toContainText("countries");
+    await expect(page.getByText(/^We have been to \d+ countries/)).toHaveText(
+      /Cam to \d+ and Laura to \d+, \d+ of them both, across \d+ of the 7 continents/,
+    );
     await expect(map(page)).toBeVisible();
 
-    // The legend names each style, not only its colour
+    // The key names each style, not only its colour
+    const key = page.getByRole("list", { name: "Key" });
     for (const label of ["Both of us", "Cam only", "Laura only"]) {
       await expect(
-        page.getByRole("listitem").filter({ hasText: label }).first(),
+        key.getByRole("listitem").filter({ hasText: label }),
       ).toBeVisible();
     }
-    await expect(
-      page.getByRole("listitem").filter({ hasText: "Not visited" }),
-    ).toBeVisible();
+    // Land nobody has been to needs no key
+    await expect(key.getByRole("listitem")).toHaveCount(3);
 
-    await page.getByText("List", { exact: true }).click();
+    // Only Cam and Laura can change the countries
+    await expect(
+      page.getByRole("link", { name: "Update countries" }),
+    ).toHaveCount(0);
+
+    await page.getByRole("tab", { name: "List" }).click();
     await expect(page).toHaveURL("/worldmap?show=list");
     await expect(map(page)).toBeHidden();
-    await expect(list(page, /^Both of us/)).toContainText("France");
-    await expect(list(page, /^Cam only/)).toContainText("Peru");
-    await expect(list(page, /^Cam only/)).toContainText("San Marino");
-    await expect(list(page, /^Laura only/)).toContainText("Japan");
+    // Grouped by continent, with who has been in words
+    await expect(
+      listPanel(page).getByRole("button", { name: /^Europe \(\d+ of \d+\)$/ }),
+    ).toBeVisible();
+    await expect(row(page, "France")).toContainText("Both");
+    await expect(row(page, "Peru")).toContainText("Cam");
+    await expect(row(page, "San Marino")).toContainText("Cam");
+    await expect(row(page, "Japan")).toContainText("Laura");
+
+    // A continent can be folded away
+    await listPanel(page)
+      .getByRole("button", { name: /^South America/ })
+      .click();
+    await expect(row(page, "Peru")).toBeHidden();
+    await expect(row(page, "France")).toBeVisible();
+  });
+
+  test("can find any country in the list, visited or not", async ({ page }) => {
+    await page.goto("/worldmap?show=list");
+    const search = listPanel(page).getByLabel("Find a country");
+
+    await search.fill("chile");
+    await expect(listPanel(page).getByRole("status")).toHaveText(
+      "1 country matches",
+    );
+    await expect(listPanel(page).getByRole("listitem")).toHaveText(
+      "Chile: neither of us has been yet",
+    );
+
+    // Accents and case don't matter
+    await search.fill("BRAZ");
+    await expect(listPanel(page).getByRole("listitem")).toHaveText(
+      "Brazil: Laura has been",
+    );
+    await search.fill("aland isl");
+    await expect(listPanel(page).getByRole("listitem")).toHaveText(
+      "Åland Islands: neither of us has been yet",
+    );
+
+    await search.fill("");
+    await expect(row(page, "France")).toBeVisible();
   });
 
   test("can look at one person's countries, and share that view", async ({
     page,
   }) => {
     await page.goto("/worldmap");
-    await page.getByText("Laura", { exact: true }).click();
+    await whose(page, "Laura").click();
 
     await expect(page).toHaveURL("/worldmap?view=laura");
     await expect(map(page)).toHaveAttribute("data-view", "laura");
-    await page.getByText("List", { exact: true }).click();
+    await page.getByRole("tab", { name: "List" }).click();
     await expect(page).toHaveURL("/worldmap?view=laura&show=list");
     await expect(
       page.getByRole("heading", { name: "Laura's countries" }),
     ).toBeVisible();
-    const laura = list(page, /^Laura has been to/);
-    await expect(laura).toContainText("France");
-    await expect(laura).toContainText("Japan");
-    await expect(laura).not.toContainText("Peru");
+    await expect(row(page, "France")).toBeVisible();
+    await expect(row(page, "Japan")).toBeVisible();
+    await expect(row(page, "Peru")).toHaveCount(0);
 
     // Both choices survive a reload, as they are in the address
     await page.reload();
     await expect(page.getByRole("radio", { name: "Laura" })).toBeChecked();
-    await expect(page.getByRole("radio", { name: "List" })).toBeChecked();
+    await expect(page.getByRole("tab", { name: "List" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
-    await page.getByText("Combined", { exact: true }).click();
+    await whose(page, "Combined").click();
     await expect(page).toHaveURL("/worldmap?show=list");
     await expect(
       page.getByRole("heading", { name: "The countries we've been to" }),
@@ -82,7 +155,7 @@ test.describe("A visitor to the world map", () => {
     page,
   }) => {
     await page.goto("/worldmap?show=list");
-    await page.getByText("Map", { exact: true }).click();
+    await page.getByRole("tab", { name: "Map" }).click();
     await expect(page).toHaveURL("/worldmap");
     await map(page).locator('[data-code="BR"]').click();
     await expect(page.locator("#wm-details")).toHaveText(
@@ -90,29 +163,38 @@ test.describe("A visitor to the world map", () => {
     );
   });
 
-  test("still has one person's view after going back", async ({ page }) => {
+  test("still has one person's view and the region after going back", async ({
+    page,
+  }) => {
     await page.goto("/worldmap");
-    await page.getByText("Laura", { exact: true }).click();
+    await whose(page, "Laura").click();
     await expect(page).toHaveURL("/worldmap?view=laura");
+    await showRegion(page, "asia");
+    await expect(page).toHaveURL("/worldmap?view=laura&region=asia");
 
     await page.getByRole("link", { name: "Home", exact: true }).first().click();
     await page.waitForURL("/");
     await page.goBack();
 
-    await expect(page).toHaveURL("/worldmap?view=laura");
+    await expect(page).toHaveURL("/worldmap?view=laura&region=asia");
     await expect(map(page)).toHaveAttribute("data-view", "laura");
+    await expect(map(page)).toHaveAttribute("viewBox", regions.asia);
     await expect(page.getByRole("radio", { name: "Laura" })).toBeChecked();
   });
 
-  test("an unknown view in the address shows everyone", async ({ page }) => {
-    await page.goto("/worldmap?view=bob");
+  test("an unknown view or region in the address shows everyone's world", async ({
+    page,
+  }) => {
+    await page.goto("/worldmap?view=bob&region=mars");
     await expect(page.getByRole("radio", { name: "Combined" })).toBeChecked();
     await expect(map(page)).toHaveAttribute("data-view", "combined");
+    // Nobody has been to Antarctica, so the world leaves it out
+    await expect(map(page)).toHaveAttribute("viewBox", regions.world);
   });
 
   test("can zoom in and out of the map", async ({ page }) => {
     await page.goto("/worldmap");
-    await page.getByText("Europe", { exact: true }).click();
+    await showRegion(page, "europe");
     const width = async () => (await map(page).boundingBox())?.width ?? 0;
     const whole = await width();
     const zoomIn = page.getByRole("button", { name: "Zoom in" });
@@ -130,23 +212,33 @@ test.describe("A visitor to the world map", () => {
     await expect.poll(width).toBeCloseTo(whole, 0);
   });
 
-  test("on a phone, sees a map to swipe along, above the fold @phone", async ({
+  test("on a phone, sees the whole world first, and a continent bigger @phone", async ({
     page,
   }) => {
     await page.goto("/worldmap");
     const frame = page.getByRole("region", { name: /^Map/ });
     await expect(frame).toBeInViewport({ ratio: 1 });
-    // Twice as wide as its frame, and starting in the middle
+    const fit = () =>
+      frame.evaluate((element) => [
+        element.scrollWidth === element.clientWidth,
+        element.scrollHeight === element.clientHeight,
+      ]);
+    await expect.poll(fit).toEqual([true, true]);
+
+    // Europe is drawn in a square frame, wider than the screen, and starts
+    // on the countries we've been to rather than the Atlantic
+    await showRegion(page, "europe");
     await expect
       .poll(() =>
         frame.evaluate((element) => [
-          Math.round(element.scrollWidth / element.clientWidth),
-          Math.round(element.scrollLeft / element.clientWidth),
+          Math.round((element.clientHeight / element.clientWidth) * 10),
+          element.scrollWidth > element.clientWidth * 1.5,
+          element.scrollLeft > 0,
         ]),
       )
-      .toEqual([2, 1]);
+      .toEqual([10, true, true]);
 
-    // Sideways it uses the whole width and shows the whole world
+    // Sideways it uses the whole width and shows the whole of Europe
     const size = page.viewportSize();
     if (!size) throw new Error("No viewport");
     await page.setViewportSize({ width: size.height, height: size.width });
@@ -155,24 +247,30 @@ test.describe("A visitor to the world map", () => {
         frame.evaluate((element) => [
           element.clientWidth / document.documentElement.clientWidth > 0.9,
           element.scrollWidth === element.clientWidth,
-          element.scrollHeight === element.clientHeight,
         ]),
       )
-      .toEqual([true, true, true]);
+      .toEqual([true, true]);
   });
 
-  test("can tap a country to see who has been", async ({ page }) => {
+  test("can tap a country to see who has been, by the map", async ({
+    page,
+  }) => {
     await page.goto("/worldmap");
     const details = page.locator("#wm-details");
-    await expect(details).toHaveText(
-      "Point at or tap a country to see who has been.",
-    );
+    const label = page.getByTestId("wm-picked");
+    await expect(details).toHaveText("");
+    await expect(label).toBeHidden();
 
     await map(page).locator('[data-code="BR"]').click();
     await expect(details).toHaveText("Brazil: Laura has been");
+    await moveAway(page);
+    await expect(label).toHaveText("BrazilLaura has been");
+    await expect(label).toBeVisible();
 
     await map(page).locator('[data-code="AU"]').click();
+    await moveAway(page);
     await expect(details).toHaveText("Australia: neither of us has been yet");
+    await expect(label).toHaveText("AustraliaNeither of us has been yet");
   });
 
   test("still sees who has been in one person's view", async ({ page }) => {
@@ -194,7 +292,7 @@ test.describe("A visitor to the world map", () => {
     page,
   }) => {
     await page.goto("/worldmap");
-    await page.getByText("Europe", { exact: true }).click();
+    await showRegion(page, "europe");
     await expect(map(page)).toHaveAttribute("viewBox", regions.europe);
 
     const sanMarino = map(page).locator('circle[data-code="SM"]');
@@ -206,5 +304,35 @@ test.describe("A visitor to the world map", () => {
 
     // Nobody has been to Monaco, so it has no dot
     await expect(map(page).locator('circle[data-code="MC"]')).toBeHidden();
+  });
+
+  test("a tap just beside a small country's dot still picks it", async ({
+    page,
+  }) => {
+    await page.goto("/worldmap");
+    await showRegion(page, "europe");
+    // Away from the frame's edges, so the tap lands on the map
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    const sanMarino = map(page).locator('circle[data-code="SM"]');
+    await sanMarino.scrollIntoViewIfNeeded();
+    const dot = await sanMarino.boundingBox();
+    if (!dot) throw new Error("No dot");
+    // Beside the dot, on Italy
+    await page.mouse.click(
+      dot.x + dot.width / 2 + 9,
+      dot.y + dot.height / 2 + 2,
+    );
+    await expect(page.locator("#wm-details")).toHaveText(
+      "San Marino: Cam has been",
+    );
+    await moveAway(page);
+    await expect(page.getByTestId("wm-picked")).toHaveText(
+      "San MarinoCam has been",
+    );
+
+    // Escape puts the label away
+    await page.getByRole("region", { name: /^Map/ }).focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("wm-picked")).toBeHidden();
   });
 });

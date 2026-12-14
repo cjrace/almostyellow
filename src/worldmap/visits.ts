@@ -1,4 +1,4 @@
-import { countries } from "@/worldmap/countries";
+import { continents, countries, type Continent } from "@/worldmap/countries";
 
 // Who has been to which country, shared by the public map, the admin page and
 // the server actions. Safe for the browser: the outlines are in shapes.ts.
@@ -29,6 +29,9 @@ export function isMapView(value: unknown): value is MapView {
 }
 
 const names = new Map(countries.map(({ code, name }) => [code, name]));
+const continentsByCode = new Map(
+  countries.map(({ code, continent }) => [code, continent]),
+);
 
 export function isCountryCode(code: unknown): code is string {
   return typeof code === "string" && names.has(code);
@@ -63,16 +66,43 @@ export const statusLabels: Record<VisitStatus, string> = {
   none: "Not visited",
 };
 
-export function describeVisit(code: string, status: VisitStatus): string {
-  const name = countryName(code);
+// Who has been to a country, in words, for the map's label and the list
+export function whoHasBeen(status: VisitStatus): string {
   switch (status) {
     case "both":
-      return `${name}: Cam and Laura have both been`;
+      return "Cam and Laura have both been";
     case "cam":
-      return `${name}: Cam has been`;
+      return "Cam has been";
     case "laura":
-      return `${name}: Laura has been`;
+      return "Laura has been";
     case "none":
-      return `${name}: neither of us has been yet`;
+      return "neither of us has been yet";
   }
+}
+
+export function describeVisit(code: string, status: VisitStatus): string {
+  return `${countryName(code)}: ${whoHasBeen(status)}`;
+}
+
+export function continentOf(code: string): Continent | undefined {
+  return continentsByCode.get(code);
+}
+
+// Whether a country counts in a view: anyone's in the combined view, or one
+// person's own
+export function visitedInView(visit: CountryVisits, view: MapView): boolean {
+  return view === "combined" ? visit.cam || visit.laura : visit[view];
+}
+
+// The headline numbers above the map
+export function visitTotals(visits: CountryVisits[]) {
+  const visited = visits.filter((visit) => visit.cam || visit.laura);
+  return {
+    countries: visited.length,
+    cam: visited.filter((visit) => visit.cam).length,
+    laura: visited.filter((visit) => visit.laura).length,
+    both: visited.filter((visit) => visit.cam && visit.laura).length,
+    continents: new Set(visited.map((visit) => continentOf(visit.code))).size,
+    allContinents: continents.length,
+  };
 }

@@ -1,19 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ActionIcon,
   Group,
-  List,
+  NativeSelect,
   SegmentedControl,
-  SimpleGrid,
   Stack,
+  Tabs,
   Text,
-  Title,
+  VisuallyHidden,
 } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
-import { IconMinus, IconPlus } from "@tabler/icons-react";
+import {
+  IconList,
+  IconMap,
+  IconMinus,
+  IconPlus,
+  IconWorld,
+} from "@tabler/icons-react";
+import WorldMapList from "@/components/worldmaplist";
 import styles from "@/styles/worldmap.module.css";
 import {
   countryName,
@@ -24,19 +30,17 @@ import {
   statusLabels,
   statusOf,
   travellerNames,
+  whoHasBeen,
   type CountryVisits,
   type MapView,
   type VisitStatus,
 } from "@/worldmap/visits";
 
-// The views of the map have the same parts of the world in each
+// A part of the world the map can show
 export interface MapRegion {
   value: string;
   label: string;
   viewBox: string;
-  // The radius of the dots for small countries, in map units. Zoomed-in views
-  // need smaller ones to look the same on screen.
-  marker: number;
 }
 
 interface WorldMapProps {
@@ -52,17 +56,21 @@ const viewOptions: { value: MapView; label: string }[] = [
   { value: "laura", label: "Laura" },
 ];
 
-// The map, or the same countries written out. The map's colours are solid,
-// so they are easy to see, and the list says the same without them.
+// The map, or the same countries written out
 type Show = "map" | "list";
 
-const showOptions: { value: Show; label: string }[] = [
-  { value: "map", label: "Map" },
-  { value: "list", label: "List" },
-];
-
-// How wide the map is drawn, as a multiple of its frame
+// How wide the map is drawn, as a multiple of the size that fills its frame
 const zoomLevels = [1, 2, 4];
+
+// How near a tap must be to a small country's dot to pick it, in screen
+// pixels. 12 makes each dot a 24 pixel target, however small it is drawn.
+const tapReach = 12;
+
+// The dots' radius on screen: smaller on a narrow map, where big dots would
+// cover each other and the countries around them
+function markerRadius(drawnWidth: number) {
+  return Math.min(5, Math.max(3, drawnWidth / 220));
+}
 
 const fills: Record<VisitStatus, string> = {
   both: "var(--wm-both)",
@@ -85,60 +93,122 @@ function Swatch({ status }: { status: VisitStatus }) {
   );
 }
 
-function countriesWith(visits: CountryVisits[], status: VisitStatus) {
-  return visits
-    .filter((visit) => statusOf(visit) === status)
-    .map((visit) => countryName(visit.code))
-    .sort((a, b) => a.localeCompare(b, "en"));
-}
-
-function CountryList({ title, names }: { title: string; names: string[] }) {
+// What a country's label on the map says
+function Label({ code, status }: { code: string; status: VisitStatus }) {
   return (
-    <Stack gap="xs">
-      <Title order={3} size="h4">
-        {title} ({names.length})
-      </Title>
-      {names.length > 0 ? (
-        <List size="sm" spacing={2}>
-          {names.map((name) => (
-            <List.Item key={name}>{name}</List.Item>
-          ))}
-        </List>
-      ) : (
-        <Text size="sm" c="dimmed">
-          None yet
-        </Text>
-      )}
-    </Stack>
+    <>
+      <span className={styles.dot} data-status={status} />
+      <span>
+        <strong>{countryName(code)}</strong>
+        <br />
+        {whoHasBeen(status).replace(/^n/, "N")}
+      </span>
+    </>
   );
 }
 
+function parseViewBox(viewBox: string) {
+  const [x, y, width, height] = viewBox.split(" ").map(Number);
+  return { x, y, width, height };
+}
+
+// Where the countries shown in this view are, as a share of the region, so a
+// map wider than its frame can start on them
+function visitedCentre(svg: SVGSVGElement, viewBox: string, view: MapView) {
+  const box = parseViewBox(viewBox);
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const path of svg.querySelectorAll<SVGPathElement>("path[data-code]")) {
+    const status = path.dataset.status as VisitStatus | undefined;
+    if (!status || statusInView(status, view) === "none") continue;
+    const bounds = path.getBBox();
+    // Only the parts inside the region count
+    const l = Math.max(bounds.x, box.x);
+    const t = Math.max(bounds.y, box.y);
+    const r = Math.min(bounds.x + bounds.width, box.x + box.width);
+    const b = Math.min(bounds.y + bounds.height, box.y + box.height);
+    if (l > r || t > b) continue;
+    [left, top, right, bottom] = [
+      Math.min(left, l),
+      Math.min(top, t),
+      Math.max(right, r),
+      Math.max(bottom, b),
+    ];
+  }
+  if (left === Infinity) return { x: 0.5, y: 0.5 };
+  return {
+    x: ((left + right) / 2 - box.x) / box.width,
+    y: ((top + bottom) / 2 - box.y) / box.height,
+  };
+}
+
+// The country a tap or click picks. Small countries' dots are hard to hit,
+// so the nearest dot within reach wins, then the country under the pointer,
+// then the nearest small country within reach that nobody has been to.
+function pickAt(svg: SVGSVGElement, event: MouseEvent): string | null {
+  const matrix = svg.getScreenCTM();
+  let nearestShown: [string, number] | null = null;
+  let nearestAny: [string, number] | null = null;
+  if (matrix) {
+    for (const marker of svg.querySelectorAll<SVGCircleElement>(
+      "circle[data-code]",
+    )) {
+      const code = marker.dataset.code ?? "";
+      const centre = new DOMPoint(
+        marker.cx.baseVal.value,
+        marker.cy.baseVal.value,
+      ).matrixTransform(matrix);
+      const distance = Math.hypot(
+        centre.x - event.clientX,
+        centre.y - event.clientY,
+      );
+      if (distance > tapReach) continue;
+      if (!nearestAny || distance < nearestAny[1]) {
+        nearestAny = [code, distance];
+      }
+      const shown = getComputedStyle(marker).display !== "none";
+      if (shown && (!nearestShown || distance < nearestShown[1])) {
+        nearestShown = [code, distance];
+      }
+    }
+  }
+  if (nearestShown) return nearestShown[0];
+  const target = event.target as Element | null;
+  const direct = target?.closest("[data-code]")?.getAttribute("data-code");
+  if (isCountryCode(direct)) return direct;
+  return nearestAny ? nearestAny[0] : null;
+}
+
 export default function WorldMap({ visits, regions, children }: WorldMapProps) {
-  // The view, and whether it shows as a map or a list, live in the address, so
-  // they can be shared and are still there after going back
+  // The choices live in the address, so they can be shared and are still
+  // there after going back
   const params = useSearchParams();
   const viewParam = params.get("view");
   const view: MapView = isMapView(viewParam) ? viewParam : "combined";
   const show: Show = params.get("show") === "list" ? "list" : "map";
-  const [regionValue, setRegionValue] = useState(regions[0].value);
+  const region =
+    regions.find((option) => option.value === params.get("region")) ??
+    regions[0];
   const [picked, setPicked] = useState<string | null>(null);
+  // The corner of the map a picked country's label goes in, away from the
+  // tap, so it doesn't cover the country
+  const [corner, setCorner] = useState({ top: false, right: false });
   const [pointedAt, setPointedAt] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  // How wide the map is drawn on screen, to keep the dots the same size
+  const [drawnWidth, setDrawnWidth] = useState(0);
+  // Whether there is more of the map to swipe to on each side
+  const [more, setMore] = useState({ start: false, end: false });
   const mapRef = useRef<SVGSVGElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  // Null until a zoom button is used. A phone held upright then starts the
-  // world map twice as wide as the screen, as the whole of it is too small
-  // there to tap.
-  const [chosenZoom, setChosenZoom] = useState<number | null>(null);
-  // Matches the styles in worldmap.module.css
-  const uprightPhone = useMediaQuery(
-    "(max-width: 47.99em) and (orientation: portrait)",
-  );
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  // The middle of the frame, as a share of the map, so zooming and switching
+  // between the map and the list keep the same place in view. Null until the
+  // map first shows a region, when it starts on the countries in it.
+  const centreRef = useRef<{ x: number; y: number } | null>(null);
 
-  const region =
-    regions.find((option) => option.value === regionValue) ?? regions[0];
-  const zoom = chosenZoom ?? (uprightPhone && region.value === "world" ? 2 : 1);
   const zoomIndex = zoomLevels.indexOf(zoom);
-  const [, , boxWidth, boxHeight] = region.viewBox.split(" ").map(Number);
+  const box = parseViewBox(region.viewBox);
 
   const statuses = new Map(
     visits.map((visit) => [visit.code, statusOf(visit)]),
@@ -149,65 +219,107 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
   const lauraCount = visits.filter((visit) => visit.laura).length;
   const bothCount = visits.filter((visit) => visit.cam && visit.laura).length;
 
-  // Mouse users see a country's details as they point at it, and anyone can
-  // tap or click one to keep its details showing. The list gives the same
-  // details to keyboard and screen reader users.
+  // Mouse users see a label by the pointer as they point at a country, and
+  // anyone can tap or click one to keep its label showing. The list gives
+  // the same details to keyboard and screen reader users.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const viewer = viewerRef.current;
+    if (!map || !viewer) return;
 
-    const codeAt = (event: Event) => {
-      const target = event.target as Element | null;
-      const code = target?.closest("[data-code]")?.getAttribute("data-code");
-      return isCountryCode(code) ? code : null;
-    };
-    const onPointerOver = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") setPointedAt(codeAt(event));
+    // Moves the label with the mouse, and picks the same country a click
+    // there would, so a small country's dot shows when the mouse is near it
+    const onPointerMove = (event: PointerEvent) => {
+      const tooltip = tooltipRef.current;
+      if (event.pointerType !== "mouse" || !tooltip) return;
+      const bounds = viewer.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      tooltip.style.left = `${String(x)}px`;
+      tooltip.style.top = `${String(y)}px`;
+      // Kept inside the map near its right and top edges
+      tooltip.dataset.flip = String(x > bounds.width - 220);
+      tooltip.dataset.below = String(y < 72);
+      setPointedAt(pickAt(map, event));
     };
     const onPointerLeave = () => {
       setPointedAt(null);
     };
     const onClick = (event: MouseEvent) => {
-      setPicked(codeAt(event));
+      const bounds = viewer.getBoundingClientRect();
+      setCorner({
+        top: event.clientY > bounds.top + bounds.height / 2,
+        right: event.clientX < bounds.left + bounds.width / 2,
+      });
+      setPicked(pickAt(map, event));
+    };
+    // Escape puts away a picked country's label
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPicked(null);
     };
 
-    map.addEventListener("pointerover", onPointerOver);
+    map.addEventListener("pointermove", onPointerMove);
     map.addEventListener("pointerleave", onPointerLeave);
     map.addEventListener("click", onClick);
+    viewer.addEventListener("keydown", onKeyDown);
     return () => {
-      map.removeEventListener("pointerover", onPointerOver);
+      viewer.removeEventListener("keydown", onKeyDown);
+      map.removeEventListener("pointermove", onPointerMove);
       map.removeEventListener("pointerleave", onPointerLeave);
       map.removeEventListener("click", onClick);
     };
   }, []);
 
-  // Where the middle of the frame is, as a share of the map, so zooming
-  // keeps the same place in view. Starts in the middle: Europe and Africa.
-  const centreRef = useRef({ x: 0.5, y: 0.5 });
+  // Measures the map, for the dots, as the window and zoom change
   useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const observer = new ResizeObserver(([entry]) => {
+      // Nothing to measure while the list shows
+      if (entry.contentRect.width > 0) setDrawnWidth(entry.contentRect.width);
+    });
+    observer.observe(map);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  function noteEdges(frame: HTMLDivElement) {
+    const start = frame.scrollLeft > 1;
+    const end = frame.scrollLeft + frame.clientWidth < frame.scrollWidth - 1;
+    setMore((current) =>
+      current.start === start && current.end === end ? current : { start, end },
+    );
+  }
+
+  // Puts the remembered middle back in the middle after the map changes size
+  // or comes back into view
+  useLayoutEffect(() => {
     const frame = frameRef.current;
-    if (!frame) return;
+    const map = mapRef.current;
+    if (!frame || !map || show !== "map") return;
+    centreRef.current ??= visitedCentre(map, region.viewBox, view);
     frame.scrollLeft =
       centreRef.current.x * frame.scrollWidth - frame.clientWidth / 2;
     frame.scrollTop =
       centreRef.current.y * frame.scrollHeight - frame.clientHeight / 2;
-  }, [zoom, show]);
+    noteEdges(frame);
+  }, [zoom, show, region.viewBox, view, drawnWidth]);
 
-  function step(by: number) {
-    const next = zoomIndex + by;
+  function onScroll() {
     const frame = frameRef.current;
-    if (next < 0 || next >= zoomLevels.length || !frame) return;
+    if (!frame || frame.scrollWidth === 0) return;
     centreRef.current = {
       x: (frame.scrollLeft + frame.clientWidth / 2) / frame.scrollWidth,
       y: (frame.scrollTop + frame.clientHeight / 2) / frame.scrollHeight,
     };
-    setChosenZoom(zoomLevels[next]);
+    noteEdges(frame);
   }
 
-  function changeRegion(value: string) {
-    centreRef.current = { x: 0.5, y: 0.5 };
-    setChosenZoom(null);
-    setRegionValue(value);
+  function step(by: number) {
+    const next = zoomIndex + by;
+    if (next < 0 || next >= zoomLevels.length) return;
+    setZoom(zoomLevels[next]);
   }
 
   // Puts a choice in the address, leaving out the one shown without it
@@ -217,6 +329,13 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
     else url.searchParams.set(name, value);
     // Next.js only picks up the new address if the state isn't its own
     window.history.replaceState(null, "", url);
+  }
+
+  function changeRegion(value: string) {
+    centreRef.current = null;
+    setZoom(1);
+    setPicked(null);
+    setParam("region", value, regions[0].value);
   }
 
   const shown = pointedAt ?? picked;
@@ -231,8 +350,9 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
         : ` #wm-marker-${shown} { display: inline; }`)
     : "";
 
-  // The legend for this view, with how many countries each style covers
-  const legend: { status: VisitStatus; label: string; count?: number }[] =
+  // The key for this view, with how many countries each colour covers. Land
+  // nobody has been to needs no explaining.
+  const legend: { status: VisitStatus; label: string; count: number }[] =
     view === "combined"
       ? [
           { status: "both", label: statusLabels.both, count: bothCount },
@@ -246,7 +366,6 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
             label: statusLabels.laura,
             count: lauraCount - bothCount,
           },
-          { status: "none", label: statusLabels.none },
         ]
       : [
           {
@@ -254,16 +373,40 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
             label: `${travellerNames[view]} has been`,
             count: view === "cam" ? camCount : lauraCount,
           },
-          { status: "none", label: statusLabels.none },
         ];
 
-  const summary = `World map of the countries we have been to. Cam has been to ${String(camCount)} and Laura to ${String(lauraCount)}, ${String(bothCount)} of them together. Choose List to read the countries by name.`;
+  // The dots' radius in map units, so they look the same size at any zoom.
+  // Zooming in makes the map wider, but the dots stay the size they were.
+  const markerUnits =
+    drawnWidth > 0
+      ? (markerRadius(drawnWidth / zoom) * box.width) / drawnWidth
+      : (5 * box.width) / 1000;
+
+  const summary = `World map of the countries we have been to. Cam has been to ${String(camCount)} and Laura to ${String(lauraCount)}, ${String(bothCount)} of them both. Choose List to read the countries by name.`;
 
   return (
-    <Stack gap="sm" className={styles.root}>
-      {/* The choices are short and say what they are, so they have no visible
-          labels, which leaves more of a phone's screen for the map */}
-      <Group gap="xs">
+    <Tabs
+      value={show}
+      onChange={(value) => {
+        setParam("show", value ?? "map", "map");
+      }}
+      className={styles.root}
+      // Plain hidden panels, not React's Activity, which hydrates the map
+      // after this component's effects look for it
+      keepMountedMode="display-none"
+    >
+      {/* Side by side on wider screens, to leave room for the map */}
+      <Group justify="space-between" align="end" gap="sm" mb="md">
+        <Tabs.List>
+          <Tabs.Tab value="map" leftSection={<IconMap size={18} />}>
+            Map
+          </Tabs.Tab>
+          <Tabs.Tab value="list" leftSection={<IconList size={18} />}>
+            List
+          </Tabs.Tab>
+        </Tabs.List>
+
+        {/* Applies to the map and the list alike */}
         <SegmentedControl
           aria-label="Whose countries"
           className={styles.whose}
@@ -273,29 +416,77 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
           }}
           data={viewOptions}
         />
-        <SegmentedControl
-          aria-label="Show as"
-          value={show}
-          onChange={(value) => {
-            setParam("show", value, "map");
-          }}
-          data={showOptions}
-        />
-        {show === "map" ? (
-          <SegmentedControl
-            aria-label="Part of the world"
-            value={region.value}
-            onChange={changeRegion}
-            data={regions.map(({ value, label }) => ({ value, label }))}
-          />
-        ) : null}
       </Group>
 
       {/* Stays on the page while the list shows, as the map's event
           listeners are only added once */}
-      <div hidden={show !== "map"}>
+      <Tabs.Panel value="map">
         <Stack gap="sm">
-          <div className={styles.viewer}>
+          {/* The key is next to the colours it explains */}
+          <Group justify="space-between" gap="sm">
+            <Group gap="md" component="ul" m={0} p={0} aria-label="Key">
+              {legend.map(({ status, label, count }) => (
+                <Group
+                  key={status}
+                  component="li"
+                  gap={8}
+                  wrap="nowrap"
+                  style={{ listStyle: "none" }}
+                >
+                  <Swatch status={status} />
+                  <Text size="sm">
+                    {label}
+                    {` (${String(count)})`}
+                  </Text>
+                </Group>
+              ))}
+            </Group>
+
+            <Group gap="xs" wrap="nowrap" className={styles.tools}>
+              <NativeSelect
+                aria-label="Part of the world"
+                leftSection={<IconWorld size={18} />}
+                value={region.value}
+                onChange={(event) => {
+                  changeRegion(event.currentTarget.value);
+                }}
+                data={regions.map(({ value, label }) => ({ value, label }))}
+                miw="11rem"
+              />
+              {/* Left focusable at the ends, so focus isn't lost there */}
+              <Group gap={4} wrap="nowrap">
+                <ActionIcon
+                  variant="default"
+                  size="lg"
+                  aria-label="Zoom out"
+                  aria-disabled={zoomIndex === 0}
+                  onClick={() => {
+                    step(-1);
+                  }}
+                >
+                  <IconMinus size={18} />
+                </ActionIcon>
+                <ActionIcon
+                  variant="default"
+                  size="lg"
+                  aria-label="Zoom in"
+                  aria-disabled={zoomIndex === zoomLevels.length - 1}
+                  onClick={() => {
+                    step(1);
+                  }}
+                >
+                  <IconPlus size={18} />
+                </ActionIcon>
+              </Group>
+            </Group>
+          </Group>
+
+          <div
+            ref={viewerRef}
+            className={styles.viewer}
+            data-more-start={more.start}
+            data-more-end={more.end}
+          >
             {/* Swiped or scrolled to move around a zoomed map. It can take
                 focus, so that the arrow keys can too. */}
             <div
@@ -306,11 +497,11 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
               // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
               tabIndex={0}
               data-region={region.value}
-              data-zoomed={chosenZoom ?? undefined}
+              onScroll={onScroll}
               style={
                 {
-                  "--wm-ratio": boxWidth / boxHeight,
-                  "--wm-zoom": chosenZoom ?? undefined,
+                  "--wm-ratio": box.width / box.height,
+                  "--wm-zoom": zoom,
                 } as React.CSSProperties
               }
             >
@@ -323,8 +514,7 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
                 aria-label={summary}
                 style={
                   {
-                    // Keep the dots for small countries the same size on screen
-                    "--wm-marker-r": `${String(region.marker / zoom)}px`,
+                    "--wm-marker-r": `${String(markerUnits)}px`,
                   } as React.CSSProperties
                 }
               >
@@ -344,94 +534,45 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
                 ) : null}
               </svg>
             </div>
-            {/* Left focusable at the ends, so focus isn't lost there */}
-            <Stack gap={4} className={styles.zoom}>
-              <ActionIcon
-                variant="default"
-                size="lg"
-                aria-label="Zoom in"
-                aria-disabled={zoomIndex === zoomLevels.length - 1}
-                onClick={() => {
-                  step(1);
-                }}
-              >
-                <IconPlus size={18} />
-              </ActionIcon>
-              <ActionIcon
-                variant="default"
-                size="lg"
-                aria-label="Zoom out"
-                aria-disabled={zoomIndex === 0}
-                onClick={() => {
-                  step(-1);
-                }}
-              >
-                <IconMinus size={18} />
-              </ActionIcon>
-            </Stack>
+
+            {/* Labels on the map itself, next to where people are looking.
+                The same words are announced below for screen readers. */}
+            <div
+              ref={tooltipRef}
+              className={`${styles.label} ${styles.tooltip}`}
+              hidden={!pointedAt}
+              aria-hidden
+            >
+              {pointedAt ? (
+                <Label code={pointedAt} status={statusFor(pointedAt)} />
+              ) : null}
+            </div>
+            <div
+              className={`${styles.label} ${styles.pinned}`}
+              hidden={!picked || !!pointedAt}
+              aria-hidden
+              data-testid="wm-picked"
+              data-top={corner.top}
+              data-right={corner.right}
+            >
+              {picked ? (
+                <Label code={picked} status={statusFor(picked)} />
+              ) : null}
+            </div>
           </div>
 
-          <Text id="wm-details" role="status" size="sm" mih="1.5em">
-            {/* Always says who has been, whichever view is showing, so picking a
-                country left blank in Cam's view can still say Laura has been */}
-            {shown
-              ? describeVisit(shown, statusFor(shown))
-              : "Point at or tap a country to see who has been."}
+          <Text size="sm" c="dimmed">
+            Point at or tap a country to see who has been.
           </Text>
-
-          <Group gap="md" component="ul" m={0} p={0}>
-            {legend.map(({ status, label, count }) => (
-              <Group
-                key={status}
-                component="li"
-                gap={8}
-                wrap="nowrap"
-                style={{ listStyle: "none" }}
-              >
-                <Swatch status={status} />
-                <Text size="sm">
-                  {label}
-                  {count === undefined ? "" : ` (${String(count)})`}
-                </Text>
-              </Group>
-            ))}
-          </Group>
+          <VisuallyHidden id="wm-details" role="status">
+            {shown ? describeVisit(shown, statusFor(shown)) : ""}
+          </VisuallyHidden>
         </Stack>
-      </div>
+      </Tabs.Panel>
 
-      {show === "list" ? (
-        <Stack gap="md">
-          <Title order={2} size="h3">
-            {view === "combined"
-              ? "The countries we've been to"
-              : `${travellerNames[view]}'s countries`}
-          </Title>
-          {view === "combined" ? (
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
-              <CountryList
-                title={statusLabels.both}
-                names={countriesWith(visits, "both")}
-              />
-              <CountryList
-                title={statusLabels.cam}
-                names={countriesWith(visits, "cam")}
-              />
-              <CountryList
-                title={statusLabels.laura}
-                names={countriesWith(visits, "laura")}
-              />
-            </SimpleGrid>
-          ) : (
-            <CountryList
-              title={`${travellerNames[view]} has been to`}
-              names={visits
-                .filter((visit) => visit[view])
-                .map((visit) => countryName(visit.code))
-                .sort((a, b) => a.localeCompare(b, "en"))}
-            />
-          )}
-        </Stack>
-      ) : null}
-    </Stack>
+      <Tabs.Panel value="list">
+        <WorldMapList visits={visits} view={view} />
+      </Tabs.Panel>
+    </Tabs>
   );
 }

@@ -2,14 +2,19 @@
    the map carries data-view (whose countries to show), so changing the view
    only changes one attribute. */
 
-/* Holds the colours, for the legend as well as the map */
+/* Holds the colours, for the key, the labels and the list as well as the
+   map */
 .root {
   /* Solid colours, far enough apart in hue and lightness to tell apart,
-     including with the common kinds of colour blindness. The list view says
-     the same without colour. */
-  --wm-cam: light-dark(#c2410c, var(--mantine-color-orange-6));
-  --wm-laura: light-dark(#eab308, var(--mantine-color-yellow-4));
-  --wm-both: light-dark(#6d28d9, var(--mantine-color-violet-4));
+     including with the common kinds of colour blindness. Cam's is the site's
+     own orange, and blue is the colour least like orange and yellow. The
+     list view says the same without colour. */
+  --wm-cam: var(--mantine-color-orange-filled);
+  --wm-laura: light-dark(#facc15, var(--mantine-color-yellow-4));
+  --wm-both: light-dark(
+    var(--mantine-color-blue-8),
+    var(--mantine-color-blue-4)
+  );
   --wm-land: light-dark(
     var(--mantine-color-gray-2),
     var(--mantine-color-dark-5)
@@ -18,52 +23,83 @@
     var(--mantine-color-gray-6),
     var(--mantine-color-dark-2)
   );
+  --wm-ocean: light-dark(
+    var(--mantine-color-blue-0),
+    var(--mantine-color-dark-7)
+  );
 }
 
+/* Holds the border, rather than the frame that scrolls: Safari sizes a
+   bordered frame's map by its outside, so the map would overflow it */
 .viewer {
   position: relative;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
+}
+
+/* Fades at the sides say there is more of the map to swipe to */
+.viewer::before,
+.viewer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.viewer::before {
+  left: 0;
+  background: linear-gradient(to right, var(--wm-ocean), transparent);
+}
+
+.viewer::after {
+  right: 0;
+  background: linear-gradient(to left, var(--wm-ocean), transparent);
+}
+
+.viewer[data-more-start="true"]::before,
+.viewer[data-more-end="true"]::after {
+  opacity: 1;
 }
 
 .frame {
-  /* How many times taller the frame is than the whole map */
-  --wm-tall: 1;
+  /* The frame's shape. It matches the region, apart from upright phones. */
+  --wm-fr: var(--wm-ratio);
 
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-lg);
   overflow: auto;
-  /* Keeps its height as the map inside grows. The ratio is of the inside of
-     the border, so the border can't make it scroll. */
-  box-sizing: content-box;
-  aspect-ratio: var(--wm-ratio);
-  /* A sideways phone has little height. The map is centred in what is left.
-     The width is set so that capping the height doesn't narrow it too. */
-  width: calc(100% - 2px);
+  /* Keeps its height as the map inside grows */
+  aspect-ratio: var(--wm-fr);
+  /* A sideways phone or a tall region has little height. The map is
+     centred in what is left. The width is set so that capping the height
+     doesn't narrow it too. */
+  width: 100%;
   max-height: 75dvh;
 }
 
-.map {
-  display: block;
-  width: calc(var(--wm-zoom, 1) * 100%);
-  height: calc(var(--wm-zoom, 1) / var(--wm-tall) * 100%);
-  min-height: 100%;
-  /* Taps pick a country straight away, without waiting for a double tap */
-  touch-action: manipulation;
+/* Inside, as the viewer clips anything outside its rounded corners */
+.frame:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
 }
 
-.zoom {
-  position: absolute;
-  top: var(--mantine-spacing-xs);
-  right: var(--mantine-spacing-xs);
+/* Fills the frame's height, and is as wide as the region needs at that
+   height, so a frame narrower than the region scrolls sideways */
+.map {
+  display: block;
+  width: calc(var(--wm-zoom, 1) * var(--wm-ratio) / var(--wm-fr) * 100%);
+  height: calc(var(--wm-zoom, 1) * 100%);
+  /* Taps pick a country straight away, without waiting for a double tap */
+  touch-action: manipulation;
 }
 
 /* On a phone the map reaches the edges of the screen */
 @mixin smaller-than $mantine-breakpoint-sm {
   .viewer {
     margin-inline: calc(-1 * var(--mantine-spacing-md));
-  }
-
-  .frame {
-    width: 100%;
     border-inline: 0;
     border-radius: 0;
   }
@@ -71,26 +107,26 @@
   .whose {
     width: 100%;
   }
+
+  /* The region on the left and the zoom on the right, under the key */
+  .tools {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
-/* Held upright, the whole world is too small to tap, so it starts twice as
-   tall and wide, to swipe along */
+/* Held upright, the whole world fits across as an overview. A continent
+   gets a square frame instead, so it is drawn bigger, and is swiped along. */
 @mixin smaller-than $mantine-breakpoint-sm {
   @media (orientation: portrait) {
-    .frame[data-region="world"] {
-      --wm-tall: 2;
-
-      aspect-ratio: calc(var(--wm-ratio) / 2);
-    }
-
-    .frame[data-region="world"]:not([data-zoomed]) {
-      --wm-zoom: 2;
+    .frame:not([data-region="world"]) {
+      --wm-fr: min(var(--wm-ratio), 1);
     }
   }
 }
 
 .ocean {
-  fill: light-dark(var(--mantine-color-blue-0), var(--mantine-color-dark-7));
+  fill: var(--wm-ocean);
 }
 
 .land,
@@ -147,4 +183,88 @@
   flex: none;
   border: 1px solid var(--wm-border);
   border-radius: var(--mantine-radius-xs);
+}
+
+/* A small circle in a status's colour, for the labels and the list */
+.dot {
+  flex: none;
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--wm-border);
+  border-radius: 50%;
+  background: var(--wm-land);
+}
+
+.dot[data-status="both"] {
+  background: var(--wm-both);
+}
+
+.dot[data-status="cam"] {
+  background: var(--wm-cam);
+}
+
+.dot[data-status="laura"] {
+  background: var(--wm-laura);
+}
+
+/* A country's name and who has been, on the map */
+.label {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs);
+  max-width: min(16rem, calc(100% - 2 * var(--mantine-spacing-xs)));
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-sm);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.label[hidden] {
+  display: none;
+}
+
+/* Follows the mouse, above and to the right of it unless that would leave
+   the map */
+.tooltip {
+  width: max-content;
+  transform: translate(0.875rem, calc(-100% - 0.375rem));
+}
+
+.tooltip[data-flip="true"] {
+  transform: translate(calc(-100% - 0.875rem), calc(-100% - 0.375rem));
+}
+
+.tooltip[data-below="true"] {
+  transform: translate(0.875rem, 1.25rem);
+}
+
+.tooltip[data-flip="true"][data-below="true"] {
+  transform: translate(calc(-100% - 0.875rem), 1.25rem);
+}
+
+/* After a tap, in the corner of the map furthest from it, so it doesn't
+   cover the country */
+.pinned {
+  left: var(--mantine-spacing-xs);
+  bottom: var(--mantine-spacing-xs);
+}
+
+.pinned[data-top="true"] {
+  top: var(--mantine-spacing-xs);
+  bottom: auto;
+}
+
+.pinned[data-right="true"] {
+  right: var(--mantine-spacing-xs);
+  left: auto;
+}
+
+.rows {
+  list-style: none;
 }

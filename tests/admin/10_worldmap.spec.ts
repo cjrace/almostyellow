@@ -75,14 +75,13 @@ test("A signed-in admin can add and remove a country on the world map", async ({
 
   await test.step("Then the public map shows it", async () => {
     await page.goto("/worldmap?view=laura&show=list");
+    await expect(page.getByRole("tabpanel", { name: "List" })).toContainText(
+      country,
+    );
+    // Signed in, they can go straight back to change it
     await expect(
-      page
-        .locator("div")
-        .filter({
-          has: page.getByRole("heading", { name: /^Laura has been to/ }),
-        })
-        .last(),
-    ).toContainText(country);
+      page.getByRole("link", { name: "Update countries" }),
+    ).toBeVisible();
   });
 
   await test.step("When they untick it, it is gone from the map", async () => {
@@ -93,7 +92,7 @@ test("A signed-in admin can add and remove a country on the world map", async ({
 
     await page.goto("/worldmap?view=laura&show=list");
     await expect(
-      page.getByRole("heading", { name: /^Laura has been to/ }),
+      page.getByRole("heading", { name: "Laura's countries" }),
     ).toBeVisible();
     await expect(page.locator("#main-content")).not.toContainText(country);
   });

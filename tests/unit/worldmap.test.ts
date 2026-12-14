@@ -3,12 +3,16 @@ import { CountryVisitChange } from "@/firebase/records";
 import { continents, countries } from "@/worldmap/countries";
 import { background, regions, shapes, sphere } from "@/worldmap/shapes";
 import {
+  continentOf,
   countryName,
   describeVisit,
   isCountryCode,
   isMapView,
   statusInView,
   statusOf,
+  visitedInView,
+  visitTotals,
+  whoHasBeen,
 } from "@/worldmap/visits";
 
 // The map data is written by scripts/generate-world-map.mts. These check the
@@ -125,6 +129,11 @@ describe("visits", () => {
     expect(countryName("BA")).toBe("Bosnia and Herzegovina");
   });
 
+  it("says who has been without the country's name, for the map's label", () => {
+    expect(whoHasBeen("both")).toBe("Cam and Laura have both been");
+    expect(whoHasBeen("none")).toBe("neither of us has been yet");
+  });
+
   it("leaves Antarctica out of the world, but not the globe", () => {
     const world = parseViewBox(regions.world);
     const globe = parseViewBox(regions.globe);
@@ -136,6 +145,38 @@ describe("visits", () => {
         parseViewBox(regions.southAmerica).height -
         1,
     );
+  });
+
+  it("counts countries in one person's view, or anyone's", () => {
+    const shared = { code: "FR", cam: true, laura: true };
+    const cams = { code: "PE", cam: true, laura: false };
+    expect(visitedInView(shared, "combined")).toBe(true);
+    expect(visitedInView(cams, "combined")).toBe(true);
+    expect(visitedInView(cams, "cam")).toBe(true);
+    expect(visitedInView(cams, "laura")).toBe(false);
+    expect(visitedInView(shared, "laura")).toBe(true);
+  });
+
+  it("adds up the headline numbers", () => {
+    expect(continentOf("FR")).toBe("Europe");
+    expect(continentOf("ZZ")).toBeUndefined();
+    expect(
+      visitTotals([
+        { code: "FR", cam: true, laura: true },
+        { code: "IT", cam: true, laura: false },
+        { code: "JP", cam: false, laura: true },
+        { code: "PE", cam: true, laura: false },
+        // A record left with nobody ticked doesn't count
+        { code: "BR", cam: false, laura: false },
+      ]),
+    ).toEqual({
+      countries: 4,
+      cam: 3,
+      laura: 2,
+      both: 1,
+      continents: 3,
+      allContinents: 7,
+    });
   });
 
   it("only accepts the map's views", () => {
