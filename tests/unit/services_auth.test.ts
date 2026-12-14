@@ -5,35 +5,45 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // public reads do not. Firestore and auth are mocked, so nothing here
 // needs credentials.
 
-const { requireAuth, createCustomToken, collection } = vi.hoisted(() => {
-  // A stand-in for the Admin SDK's Firestore, with nothing stored in it
-  const document = {
-    get: () => Promise.resolve({ exists: false }),
-    create: () => Promise.resolve(),
-    update: () => Promise.resolve(),
-    delete: () => Promise.resolve(),
-  };
-  return {
-    requireAuth: vi.fn(),
-    createCustomToken: vi.fn(),
-    collection: vi.fn(() => ({
-      doc: () => document,
-      get: () => Promise.resolve({ docs: [] }),
-      select: () => ({ get: () => Promise.resolve({ docs: [] }) }),
-    })),
-  };
-});
+const { requireAuth, createCustomToken, collection, runTransaction } =
+  vi.hoisted(() => {
+    // A stand-in for the Admin SDK's Firestore, with nothing stored in it
+    const document = {
+      get: () => Promise.resolve({ exists: false }),
+      create: () => Promise.resolve(),
+      update: () => Promise.resolve(),
+      delete: () => Promise.resolve(),
+    };
+    return {
+      requireAuth: vi.fn(),
+      createCustomToken: vi.fn(),
+      collection: vi.fn(() => ({
+        doc: () => document,
+        get: () => Promise.resolve({ docs: [] }),
+        select: () => ({ get: () => Promise.resolve({ docs: [] }) }),
+      })),
+      runTransaction: vi.fn((update: (tx: unknown) => Promise<unknown>) =>
+        update({
+          get: () => Promise.resolve({ exists: false, data: () => undefined }),
+          set: () => undefined,
+          delete: () => undefined,
+        }),
+      ),
+    };
+  });
 
 vi.mock("@/auth", () => ({ requireAuth }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/firebase/admin", () => ({
   adminAuth: () => ({ createCustomToken }),
-  adminDb: () => ({ collection }),
+  adminDb: () => ({ collection, runTransaction }),
 }));
 
 function databaseUsed() {
-  return collection.mock.calls.length > 0;
+  return (
+    collection.mock.calls.length > 0 || runTransaction.mock.calls.length > 0
+  );
 }
 
 import { firestoreTokenAction } from "@/actions/firestoreTokenAction";
@@ -42,6 +52,7 @@ import { createUnoRoom, controlUno, saveUnoToTracker } from "@/actions/unoroom";
 import * as uno from "@/services/uno";
 import * as filmlist from "@/services/filmlist";
 import * as whiskyjournal from "@/services/whiskyjournal";
+import * as worldmap from "@/services/worldmap";
 
 const fakeId = "00000000-0000-0000-0000-000000000000";
 
@@ -75,6 +86,7 @@ const protectedActions: [string, () => Promise<unknown>][] = [
   ["createWhisky", () => whiskyjournal.createWhisky(whisky)],
   ["updateWhisky", () => whiskyjournal.updateWhisky(whisky)],
   ["deleteWhisky", () => whiskyjournal.deleteWhisky(fakeId)],
+  ["setCountryVisited", () => worldmap.setCountryVisited("FR", "cam", true)],
 ];
 
 const publicActions: [string, () => Promise<unknown>][] = [
@@ -83,6 +95,7 @@ const publicActions: [string, () => Promise<unknown>][] = [
   ["readWhiskyJournal", () => whiskyjournal.readWhiskyJournal()],
   ["readWhisky", () => whiskyjournal.readWhisky(fakeId)],
   ["readWhiskySuggestions", () => whiskyjournal.readWhiskySuggestions()],
+  ["readVisitedCountries", () => worldmap.readVisitedCountries()],
 ];
 
 beforeEach(() => {

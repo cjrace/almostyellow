@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCountryCode, visitMarks } from "@/worldmap/visits";
 
 // Limits for each kind of record, matching firestore.rules. The server
 // actions write with the Admin SDK, which skips the rules, so they check
@@ -35,4 +36,12 @@ export const FilmFields = z.object({
 export const ShoppingItemFields = z.object({
   text,
   checked: z.boolean(),
+});
+
+// One tick changed on the admin world map page: who has been to a country,
+// or whether Cam has driven there. The code must be one on the map.
+export const CountryVisitChange = z.object({
+  code: z.string().refine(isCountryCode, "Not a country on the map"),
+  mark: z.enum(visitMarks),
+  value: z.boolean(),
 });

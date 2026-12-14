@@ -142,6 +142,13 @@ test("Redirected to login if tried to get to admin pages while not signed in", a
     "Want to access the good stuff?",
   );
 
+  // World map
+  await page.goto("/admin/worldmap");
+  await page.waitForURL(
+    `**/admin/login?callbackUrl=${ENCODED_BASE_URL}%2Fadmin%2Fworldmap`,
+  );
+  await expect(page).toHaveTitle("Login | Almost Yellow");
+
   // Films
   await page.goto("/admin/films/add");
   await page.waitForURL(

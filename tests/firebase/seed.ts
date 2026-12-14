@@ -4,7 +4,14 @@ import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { assertEmulatorEnvironment, assertRulesLoaded } from "./guard";
-import { cocktails, films, shoppingItems, users, whiskies } from "./fixtures";
+import {
+  cocktails,
+  films,
+  shoppingItems,
+  users,
+  visitedCountries,
+  whiskies,
+} from "./fixtures";
 
 async function clear(url: string) {
   const response = await fetch(url, { method: "DELETE" });
@@ -43,7 +50,13 @@ export async function resetAndSeed() {
       batch.set(db.doc(`authorisedUsers/${user.uid}`), { email: user.email });
     }
   }
-  const collections = { whiskies, films, cocktails, shoppingItems };
+  const collections = {
+    whiskies,
+    films,
+    cocktails,
+    shoppingItems,
+    visitedCountries,
+  };
   for (const [name, records] of Object.entries(collections)) {
     for (const { id, ...data } of records) {
       batch.set(db.doc(`${name}/${id}`), data);

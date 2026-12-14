@@ -45,6 +45,7 @@ for (const scheme of schemes) {
         "/admin/whiskyjournal/add",
         "/admin/whiskyjournal/[id]/edit",
         "/admin/holidays",
+        "/admin/worldmap",
       ]) {
         await test.step(route, async () => {
           await page.goto(url(route));
@@ -52,6 +53,19 @@ for (const scheme of schemes) {
           await expectNoUnexpectedAxeViolations(page, { soft: true });
         });
       }
+    });
+
+    test("World map admin passes accessibility checks with a continent open", async ({
+      page,
+    }) => {
+      await signIn(page);
+      await page.goto("/admin/worldmap");
+      await page.getByText("Not been yet", { exact: true }).click();
+      await page.getByRole("button", { name: /^Europe/ }).click();
+      await expect(
+        page.getByRole("table", { name: "Countries in Europe" }),
+      ).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
     });
 
     test("Deletion confirmations have named controls and return focus", async ({

@@ -7,6 +7,7 @@ import {
   IconGlass,
   IconMovie,
   IconTool,
+  IconWorld,
 } from "@tabler/icons-react";
 import Header from "@/components/header";
 import ButtonLink from "@/components/buttonlink";
@@ -86,6 +87,15 @@ export default function Home() {
             href="/films"
           >
             Cam&apos;s film list
+          </ButtonLink>
+          <ButtonLink
+            leftSection={<IconWorld />}
+            variant="default"
+            size="xl"
+            classNames={{ root: home.button, label: home.label }}
+            href="/worldmap"
+          >
+            Where we&apos;ve been
           </ButtonLink>
           <ButtonLink
             leftSection={<IconTool />}
