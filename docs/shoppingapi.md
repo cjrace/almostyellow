@@ -34,7 +34,7 @@ Content-Type: application/json
 
 Keys are set in the `SHOPPING_API_KEYS` environment variable as `label:hash` pairs separated by commas, where the hash is the key's SHA-256 in hex. Only hashes are stored, so the setting is not itself a working key. Give each service its own key and label: the label is recorded on the items it adds (`updatedBy` is `api:<label>`), and each key can be turned off alone. With no valid entries, every request is refused.
 
-Each key can make 10 requests a minute and add 100 items a day. The counts are kept in the `apiLimits` collection, which the Security Rules close to browsers.
+Each key can make 10 requests a minute and send 100 items a day. Skipped duplicates count towards the daily limit, as the reply cannot say which were skipped. The counts are kept in the `apiLimits` collection, which the Security Rules close to browsers.
 
 ## Connecting a service
 
