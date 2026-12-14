@@ -1,15 +1,15 @@
 /* The world map at /worldmap. Countries carry data-status (who has been) and
    the map carries data-view (whose countries to show), so changing the view
-   only changes one attribute. The patterns are drawn in worldmap.tsx. */
+   only changes one attribute. */
 
 /* Holds the colours, for the legend as well as the map */
 .root {
-  --wm-cam: light-dark(#c2410c, var(--mantine-color-orange-5));
-  /* Cam is orange and Laura yellow. Bright yellow is too faint on the light
-     land, so there Laura's stripes get a dark gold edge. The stripes lean
-     opposite ways, so the two differ by more than colour. */
-  --wm-laura: var(--mantine-color-yellow-4);
-  --wm-laura-edge: light-dark(#a16207, var(--mantine-color-yellow-4));
+  /* Solid colours, far enough apart in hue and lightness to tell apart,
+     including with the common kinds of colour blindness. The list view says
+     the same without colour. */
+  --wm-cam: light-dark(#c2410c, var(--mantine-color-orange-6));
+  --wm-laura: light-dark(#eab308, var(--mantine-color-yellow-4));
+  --wm-both: light-dark(#6d28d9, var(--mantine-color-violet-4));
   --wm-land: light-dark(
     var(--mantine-color-gray-2),
     var(--mantine-color-dark-5)
@@ -20,18 +20,73 @@
   );
 }
 
+.viewer {
+  position: relative;
+}
+
 .frame {
+  /* How many times taller the frame is than the whole map */
+  --wm-tall: 1;
+
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-lg);
-  overflow: hidden;
+  overflow: auto;
+  /* Keeps its height as the map inside grows. The ratio is of the inside of
+     the border, so the border can't make it scroll. */
+  box-sizing: content-box;
+  aspect-ratio: var(--wm-ratio);
+  /* A sideways phone has little height. The map is centred in what is left.
+     The width is set so that capping the height doesn't narrow it too. */
+  width: calc(100% - 2px);
+  max-height: 75dvh;
 }
 
 .map {
   display: block;
-  width: 100%;
-  height: auto;
+  width: calc(var(--wm-zoom, 1) * 100%);
+  height: calc(var(--wm-zoom, 1) / var(--wm-tall) * 100%);
+  min-height: 100%;
   /* Taps pick a country straight away, without waiting for a double tap */
   touch-action: manipulation;
+}
+
+.zoom {
+  position: absolute;
+  top: var(--mantine-spacing-xs);
+  right: var(--mantine-spacing-xs);
+}
+
+/* On a phone the map reaches the edges of the screen */
+@mixin smaller-than $mantine-breakpoint-sm {
+  .viewer {
+    margin-inline: calc(-1 * var(--mantine-spacing-md));
+  }
+
+  .frame {
+    width: 100%;
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .whose {
+    width: 100%;
+  }
+}
+
+/* Held upright, the whole world is too small to tap, so it starts twice as
+   tall and wide, to swipe along */
+@mixin smaller-than $mantine-breakpoint-sm {
+  @media (orientation: portrait) {
+    .frame[data-region="world"] {
+      --wm-tall: 2;
+
+      aspect-ratio: calc(var(--wm-ratio) / 2);
+    }
+
+    .frame[data-region="world"]:not([data-zoomed]) {
+      --wm-zoom: 2;
+    }
+  }
 }
 
 .ocean {
@@ -65,7 +120,7 @@
 .map[data-view="cam"] [data-status="cam"],
 .map[data-view="cam"] [data-status="both"] {
   display: inline;
-  fill: url(#wm-cam);
+  fill: var(--wm-cam);
 }
 
 /* Laura's countries */
@@ -73,29 +128,13 @@
 .map[data-view="laura"] [data-status="laura"],
 .map[data-view="laura"] [data-status="both"] {
   display: inline;
-  fill: url(#wm-laura);
+  fill: var(--wm-laura);
 }
 
 /* Countries we've both been to */
 .map[data-view="combined"] [data-status="both"] {
   display: inline;
-  fill: url(#wm-both);
-}
-
-.stripeBackground {
-  fill: var(--wm-land);
-}
-
-.camStripe {
-  stroke: var(--wm-cam);
-}
-
-.lauraStripe {
-  stroke: var(--wm-laura);
-}
-
-.lauraEdge {
-  stroke: var(--wm-laura-edge);
+  fill: var(--wm-both);
 }
 
 /* The country picked or pointed at is drawn again on top, with a thick edge

@@ -25,14 +25,12 @@ const mapRegions: MapRegion[] = [
     value: "world",
     label: "World",
     viewBox: regions.world,
-    stripe: 14,
     marker: 12,
   },
   {
     value: "europe",
     label: "Europe",
     viewBox: regions.europe,
-    stripe: 4,
     marker: 3.5,
   },
 ];
@@ -51,8 +49,15 @@ export default async function WorldMapPage() {
 
       <main id="main-content">
         <Container size="lg">
-          <Group justify="space-between" mb="lg">
-            <Title>Where we&apos;ve been</Title>
+          <Title fz={{ base: "h2", sm: "h1" }} mb="sm">
+            Where we&apos;ve been
+          </Title>
+
+          <WorldMap visits={visits} regions={mapRegions}>
+            <WorldMapShapes statuses={statuses} />
+          </WorldMap>
+
+          <Group justify="center" mt="xl">
             <ButtonLink
               leftSection={<IconPencil />}
               variant="default"
@@ -61,10 +66,6 @@ export default async function WorldMapPage() {
               Update countries
             </ButtonLink>
           </Group>
-
-          <WorldMap visits={visits} regions={mapRegions}>
-            <WorldMapShapes statuses={statuses} />
-          </WorldMap>
         </Container>
       </main>
     </>

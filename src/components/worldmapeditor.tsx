@@ -48,12 +48,15 @@ function CountryTable({
   rows,
   withContinent,
   visitsFor,
+  failed,
   onChange,
 }: {
   label: string;
   rows: readonly Country[];
   withContinent: boolean;
   visitsFor: (code: string) => { cam: boolean; laura: boolean };
+  // The boxes whose last save failed, as "FR-cam"
+  failed: Set<string>;
   onChange: (country: Country, traveller: Traveller, visited: boolean) => void;
 }) {
   return (
@@ -78,6 +81,25 @@ function CountryTable({
                   {country.continent}
                 </Text>
               ) : null}
+              {/* Next to the box that went back, as the message at the top of
+                  the page is usually out of sight. That one is announced. */}
+              {travellers
+                .filter((traveller) =>
+                  failed.has(`${country.code}-${traveller}`),
+                )
+                .map((traveller) => (
+                  <Text
+                    key={traveller}
+                    id={`wm-error-${country.code}-${traveller}`}
+                    component="span"
+                    display="block"
+                    size="xs"
+                    c="var(--mantine-color-error)"
+                  >
+                    Couldn&apos;t save for {travellerNames[traveller]}. Please
+                    try again.
+                  </Text>
+                ))}
             </Table.Th>
             {travellers.map((traveller) => (
               <Table.Td key={traveller}>
@@ -85,6 +107,11 @@ function CountryTable({
                   <Checkbox
                     size="md"
                     aria-label={`${travellerNames[traveller]} has been to ${country.name}`}
+                    aria-describedby={
+                      failed.has(`${country.code}-${traveller}`)
+                        ? `wm-error-${country.code}-${traveller}`
+                        : undefined
+                    }
                     checked={visitsFor(country.code)[traveller]}
                     onChange={(event) => {
                       onChange(country, traveller, event.currentTarget.checked);
@@ -120,6 +147,7 @@ export default function WorldMapEditor({
   const [kept, setKept] = useState<Set<string>>(() => new Set());
   const [opened, setOpened] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
 
   const visitsFor = (code: string) =>
     visits[code] ?? { cam: false, laura: false };
@@ -169,6 +197,11 @@ export default function WorldMapEditor({
     }));
     setSaving((current) => new Set(current).add(key));
     setMessage("");
+    setFailed((current) => {
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
 
     try {
       const saved = await setCountryVisited(code, traveller, visited);
@@ -190,6 +223,7 @@ export default function WorldMapEditor({
       setMessage(
         `Couldn't save ${name} for ${travellerNames[traveller]}. Please try again.`,
       );
+      setFailed((current) => new Set(current).add(key));
     } finally {
       setSaving((current) => {
         const next = new Set(current);
@@ -257,6 +291,7 @@ export default function WorldMapEditor({
             rows={shown}
             withContinent
             visitsFor={visitsFor}
+            failed={failed}
             onChange={onChange}
           />
         ) : null
@@ -291,6 +326,7 @@ export default function WorldMapEditor({
                       rows={rows}
                       withContinent={false}
                       visitsFor={visitsFor}
+                      failed={failed}
                       onChange={onChange}
                     />
                   ) : (

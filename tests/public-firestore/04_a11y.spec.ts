@@ -123,6 +123,12 @@ for (const scheme of schemes) {
         "San Marino: Cam has been",
       );
       await expectNoUnexpectedAxeViolations(page);
+
+      await page.getByText("List", { exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Cam's countries" }),
+      ).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
     });
 
     test("Cocktails pass accessibility checks with no search results", async ({

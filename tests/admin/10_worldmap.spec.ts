@@ -74,7 +74,7 @@ test("A signed-in admin can add and remove a country on the world map", async ({
   });
 
   await test.step("Then the public map shows it", async () => {
-    await page.goto("/worldmap?view=laura");
+    await page.goto("/worldmap?view=laura&show=list");
     await expect(
       page
         .locator("div")
@@ -91,7 +91,7 @@ test("A signed-in admin can add and remove a country on the world map", async ({
     await box.uncheck();
     await expect(status).toHaveText(`Saved: Laura hasn't been to ${country}.`);
 
-    await page.goto("/worldmap?view=laura");
+    await page.goto("/worldmap?view=laura&show=list");
     await expect(
       page.getByRole("heading", { name: /^Laura has been to/ }),
     ).toBeVisible();
@@ -212,6 +212,25 @@ test.describe("A signed-in admin browsing the countries by continent", () => {
     await expect(status.filter({ hasText: "narnia" })).toHaveText(
       'No countries match "narnia".',
     );
+  });
+
+  test("is told beside the country when a change can't be saved", async ({
+    page,
+  }) => {
+    // Refuse the save, so nothing is changed for the other tests
+    await page.route("**/admin/worldmap", async (route) => {
+      if (route.request().method() === "POST") await route.abort();
+      else await route.continue();
+    });
+    await page.getByRole("button", { name: /^Europe/ }).click();
+    const box = page.getByRole("checkbox", { name: "Cam has been to Germany" });
+    await box.click();
+
+    const row = page.getByRole("row").filter({ has: box });
+    await expect(row).toContainText("Couldn't save for Cam. Please try again.");
+    await expect(row).toBeInViewport();
+    await expect(box).not.toBeChecked();
+    await expect(box).toHaveAccessibleDescription(/Couldn't save for Cam/);
   });
 
   test("has tick boxes at least 24 pixels across", async ({ page }) => {
