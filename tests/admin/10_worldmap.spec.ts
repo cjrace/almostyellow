@@ -19,6 +19,13 @@ const quickCountryFor: Record<string, string> = {
   "Mobile Safari": "Lithuania",
 };
 
+// And so does the test of Cam's driving
+const drivingCountryFor: Record<string, string> = {
+  "Mobile Chrome": "Austria",
+  "Google Chrome": "Switzerland",
+  "Mobile Safari": "Belgium",
+};
+
 async function signInTo(page: Page, path: string) {
   const { email, password } = getCredentials();
   await page.goto(`/admin/login?callbackUrl=${BASE_URL}${path}`);
@@ -95,6 +102,59 @@ test("A signed-in admin can add and remove a country on the world map", async ({
       page.getByRole("heading", { name: "Laura's countries" }),
     ).toBeVisible();
     await expect(page.locator("#main-content")).not.toContainText(country);
+  });
+});
+
+test("A signed-in admin can tick where Cam has driven, which ticks Cam too", async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const country = drivingCountryFor[testInfo.project.name] ?? "Denmark";
+  const cam = page.getByRole("checkbox", {
+    name: `Cam has been to ${country}`,
+  });
+  const drove = page.getByRole("checkbox", {
+    name: `Cam has driven in ${country}`,
+  });
+  const status = page.getByRole("status").filter({ hasText: /Saved|save/ });
+
+  await test.step("Given they have found a country Cam hasn't been to", async () => {
+    await signInTo(page, "/admin/worldmap");
+    await page.getByLabel("Find a country").fill(country);
+    // A retry starts from whatever an earlier attempt left
+    if (await cam.isChecked()) {
+      await cam.uncheck();
+      await expect(status).toContainText("hasn't been");
+    }
+    await expect(drove).not.toBeChecked();
+  });
+
+  await test.step("When they tick Cam drove, Cam is ticked as well", async () => {
+    await drove.check();
+    await expect(status).toHaveText(
+      `Saved: Cam has driven in ${country}, so he has been there too.`,
+    );
+    await expect(cam).toBeChecked();
+  });
+
+  await test.step("Then the public map lists it where Cam has driven", async () => {
+    await page.goto("/worldmap?view=drove&show=list");
+    await expect(
+      page.getByRole("heading", { name: "Where Cam has driven" }),
+    ).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "List" })).toContainText(
+      country,
+    );
+  });
+
+  await test.step("When they untick Cam, his driving goes too", async () => {
+    await page.goto("/admin/worldmap");
+    await page.getByLabel("Find a country").fill(country);
+    await cam.uncheck();
+    await expect(status).toHaveText(
+      `Saved: Cam hasn't been to ${country}, so hasn't driven there either.`,
+    );
+    await expect(drove).not.toBeChecked();
   });
 });
 

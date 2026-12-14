@@ -16,14 +16,54 @@ import { IconSearch } from "@tabler/icons-react";
 import { setCountryVisited } from "@/services/worldmap";
 import { continents, countries } from "@/worldmap/countries";
 import {
-  travellerNames,
-  travellers,
+  linkedMark,
+  markNames,
+  visitMarks,
+  withMark,
   type CountryVisits,
-  type Traveller,
+  type VisitMark,
 } from "@/worldmap/visits";
 
-type Visits = Record<string, { cam: boolean; laura: boolean }>;
+type Ticks = Omit<CountryVisits, "code">;
+type Visits = Record<string, Ticks>;
 type Country = (typeof countries)[number];
+
+const noTicks: Ticks = { cam: false, laura: false, camDrove: false };
+
+// What each tick box says, for screen readers
+function tickLabel(mark: VisitMark, country: string) {
+  return mark === "camDrove"
+    ? `Cam has driven in ${country}`
+    : `${markNames[mark]} has been to ${country}`;
+}
+
+// What didn't save, next to the box and at the top of the page
+function failedWords(mark: VisitMark) {
+  return mark === "camDrove" ? "Cam's driving" : `for ${markNames[mark]}`;
+}
+
+// What did save, including the other of Cam's ticks when it moved too
+function savedMessage(
+  mark: VisitMark,
+  value: boolean,
+  name: string,
+  before: Ticks,
+) {
+  if (mark === "camDrove") {
+    return value
+      ? `Saved: Cam has driven in ${name}${before.cam ? "" : ", so he has been there too"}.`
+      : `Saved: Cam hasn't driven in ${name}.`;
+  }
+  const been = `${markNames[mark]} ${value ? "has been" : "hasn't been"} to ${name}`;
+  return mark === "cam" && !value && before.camDrove
+    ? `Saved: ${been}, so hasn't driven there either.`
+    : `Saved: ${been}.`;
+}
+
+// Cam's two ticks can change each other, so they save one at a time
+function savingKey(code: string, mark: VisitMark) {
+  return `${code}-${mark === "laura" ? "laura" : "cam"}`;
+}
 
 // Which countries to list: all, those either of us has been to, or those
 // neither of us has
@@ -54,19 +94,19 @@ function CountryTable({
   label: string;
   rows: readonly Country[];
   withContinent: boolean;
-  visitsFor: (code: string) => { cam: boolean; laura: boolean };
+  visitsFor: (code: string) => Ticks;
   // The boxes whose last save failed, as "FR-cam"
   failed: Set<string>;
-  onChange: (country: Country, traveller: Traveller, visited: boolean) => void;
+  onChange: (country: Country, mark: VisitMark, value: boolean) => void;
 }) {
   return (
     <Table striped highlightOnHover aria-label={label}>
       <Table.Thead>
         <Table.Tr>
           <Table.Th scope="col">Country</Table.Th>
-          {travellers.map((traveller) => (
-            <Table.Th key={traveller} scope="col" ta="center" w="5rem">
-              {travellerNames[traveller]}
+          {visitMarks.map((mark) => (
+            <Table.Th key={mark} scope="col" ta="center" w="4.5rem">
+              {markNames[mark]}
             </Table.Th>
           ))}
         </Table.Tr>
@@ -83,38 +123,35 @@ function CountryTable({
               ) : null}
               {/* Next to the box that went back, as the message at the top of
                   the page is usually out of sight. That one is announced. */}
-              {travellers
-                .filter((traveller) =>
-                  failed.has(`${country.code}-${traveller}`),
-                )
-                .map((traveller) => (
+              {visitMarks
+                .filter((mark) => failed.has(`${country.code}-${mark}`))
+                .map((mark) => (
                   <Text
-                    key={traveller}
-                    id={`wm-error-${country.code}-${traveller}`}
+                    key={mark}
+                    id={`wm-error-${country.code}-${mark}`}
                     component="span"
                     display="block"
                     size="xs"
                     c="var(--mantine-color-error)"
                   >
-                    Couldn&apos;t save for {travellerNames[traveller]}. Please
-                    try again.
+                    Couldn&apos;t save {failedWords(mark)}. Please try again.
                   </Text>
                 ))}
             </Table.Th>
-            {travellers.map((traveller) => (
-              <Table.Td key={traveller}>
+            {visitMarks.map((mark) => (
+              <Table.Td key={mark}>
                 <Group justify="center">
                   <Checkbox
                     size="md"
-                    aria-label={`${travellerNames[traveller]} has been to ${country.name}`}
+                    aria-label={tickLabel(mark, country.name)}
                     aria-describedby={
-                      failed.has(`${country.code}-${traveller}`)
-                        ? `wm-error-${country.code}-${traveller}`
+                      failed.has(`${country.code}-${mark}`)
+                        ? `wm-error-${country.code}-${mark}`
                         : undefined
                     }
-                    checked={visitsFor(country.code)[traveller]}
+                    checked={visitsFor(country.code)[mark]}
                     onChange={(event) => {
-                      onChange(country, traveller, event.currentTarget.checked);
+                      onChange(country, mark, event.currentTarget.checked);
                     }}
                   />
                 </Group>
@@ -136,7 +173,10 @@ export default function WorldMapEditor({
 }) {
   const [visits, setVisits] = useState<Visits>(() =>
     Object.fromEntries(
-      initialVisits.map(({ code, cam, laura }) => [code, { cam, laura }]),
+      initialVisits.map(({ code, cam, laura, camDrove }) => [
+        code,
+        { cam, laura, camDrove },
+      ]),
     ),
   );
   const [saving, setSaving] = useState<Set<string>>(() => new Set());
@@ -149,10 +189,9 @@ export default function WorldMapEditor({
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
 
-  const visitsFor = (code: string) =>
-    visits[code] ?? { cam: false, laura: false };
-  const count = (traveller: Traveller, list: readonly Country[]) =>
-    list.filter(({ code }) => visitsFor(code)[traveller]).length;
+  const visitsFor = (code: string) => visits[code] ?? noTicks;
+  const count = (mark: VisitMark, list: readonly Country[]) =>
+    list.filter(({ code }) => visitsFor(code)[mark]).length;
 
   const query = simplify(search.trim());
   const matchesFilter = ({ code }: Country) => {
@@ -182,20 +221,26 @@ export default function WorldMapEditor({
 
   async function change(
     { code, name }: Country,
-    traveller: Traveller,
-    visited: boolean,
+    mark: VisitMark,
+    value: boolean,
   ) {
-    const key = `${code}-${traveller}`;
+    const key = `${code}-${mark}`;
+    const saveKey = savingKey(code, mark);
     // Leave the box enabled, so it keeps focus, but wait for one save to
-    // finish before starting another for the same box
-    if (saving.has(key)) return;
+    // finish before starting another for the same person
+    if (saving.has(saveKey)) return;
     const before = visitsFor(code);
+    // The other of Cam's ticks, which this change may move as well
+    const linked = linkedMark(mark);
+    const moved: VisitMark[] = linked ? [mark, linked] : [mark];
+    const pick = (from: Ticks) =>
+      Object.fromEntries(moved.map((m) => [m, from[m]])) as Partial<Ticks>;
     setKept((current) => new Set(current).add(code));
     setVisits((current) => ({
       ...current,
-      [code]: { ...before, [traveller]: visited },
+      [code]: withMark(current[code] ?? noTicks, mark, value),
     }));
-    setSaving((current) => new Set(current).add(key));
+    setSaving((current) => new Set(current).add(saveKey));
     setMessage("");
     setFailed((current) => {
       const next = new Set(current);
@@ -204,49 +249,46 @@ export default function WorldMapEditor({
     });
 
     try {
-      const saved = await setCountryVisited(code, traveller, visited);
-      // Only this person's tick, as a save for the other may be on its way
+      const saved = await setCountryVisited(code, mark, value);
+      // Only the ticks this change can move, as a save for the other person
+      // may be on its way
       setVisits((current) => ({
         ...current,
-        [code]: { ...current[code], [traveller]: saved[traveller] },
+        [code]: { ...(current[code] ?? noTicks), ...pick(saved) },
       }));
-      setMessage(
-        `Saved: ${travellerNames[traveller]} ${visited ? "has been" : "hasn't been"} to ${name}.`,
-      );
+      setMessage(savedMessage(mark, value, name, before));
     } catch {
-      // Put back only this person's tick, as a save for the other person may
-      // have finished in the meantime
+      // Put back only those ticks too
       setVisits((current) => ({
         ...current,
-        [code]: { ...current[code], [traveller]: before[traveller] },
+        [code]: { ...(current[code] ?? noTicks), ...pick(before) },
       }));
-      setMessage(
-        `Couldn't save ${name} for ${travellerNames[traveller]}. Please try again.`,
-      );
+      const what =
+        mark === "camDrove"
+          ? `Cam's driving in ${name}`
+          : `${name} ${failedWords(mark)}`;
+      setMessage(`Couldn't save ${what}. Please try again.`);
       setFailed((current) => new Set(current).add(key));
     } finally {
       setSaving((current) => {
         const next = new Set(current);
-        next.delete(key);
+        next.delete(saveKey);
         return next;
       });
     }
   }
 
-  const onChange = (
-    country: Country,
-    traveller: Traveller,
-    visited: boolean,
-  ) => {
-    void change(country, traveller, visited);
+  const onChange = (country: Country, mark: VisitMark, value: boolean) => {
+    void change(country, mark, value);
   };
 
   return (
     <Stack gap="md">
       <Text>
-        Cam has been to {count("cam", countries)} countries and Laura to{" "}
+        Cam has been to {count("cam", countries)} countries, and driven in{" "}
+        {count("camDrove", countries)}, and Laura has been to{" "}
         {count("laura", countries)}. Changes are saved as soon as you tick or
-        untick a box.
+        untick a box. Ticking Cam drove ticks Cam too.
       </Text>
 
       <Group align="flex-end">

@@ -10,7 +10,9 @@ import {
   isMapView,
   statusInView,
   statusOf,
+  linkedMark,
   visitedInView,
+  withMark,
   visitTotals,
   whoHasBeen,
 } from "@/worldmap/visits";
@@ -122,6 +124,9 @@ describe("visits", () => {
       "France: Cam and Laura have both been",
     );
     expect(describeVisit("PE", "cam")).toBe("Peru: Cam has been");
+    expect(describeVisit("US", "cam", true)).toBe(
+      "United States: Cam has been, and driven there",
+    );
     expect(describeVisit("JP", "laura")).toBe("Japan: Laura has been");
     expect(describeVisit("DE", "none")).toBe(
       "Germany: neither of us has been yet",
@@ -147,14 +152,56 @@ describe("visits", () => {
     );
   });
 
-  it("counts countries in one person's view, or anyone's", () => {
-    const shared = { code: "FR", cam: true, laura: true };
-    const cams = { code: "PE", cam: true, laura: false };
+  it("counts countries in one person's view, anyone's, or where Cam drove", () => {
+    const shared = { code: "FR", cam: true, laura: true, camDrove: true };
+    const cams = { code: "PE", cam: true, laura: false, camDrove: false };
     expect(visitedInView(shared, "combined")).toBe(true);
     expect(visitedInView(cams, "combined")).toBe(true);
     expect(visitedInView(cams, "cam")).toBe(true);
     expect(visitedInView(cams, "laura")).toBe(false);
     expect(visitedInView(shared, "laura")).toBe(true);
+    expect(visitedInView(shared, "drove")).toBe(true);
+    expect(visitedInView(cams, "drove")).toBe(false);
+  });
+
+  it("draws where Cam drove in his colour, and nothing else", () => {
+    expect(statusInView("both", "drove", true)).toBe("cam");
+    expect(statusInView("both", "drove")).toBe("none");
+    expect(statusInView("laura", "drove")).toBe("none");
+  });
+
+  it("keeps driving and Cam's visit in step", () => {
+    const none = { cam: false, laura: false, camDrove: false };
+    // Driving somewhere means Cam has been
+    expect(withMark(none, "camDrove", true)).toEqual({
+      cam: true,
+      laura: false,
+      camDrove: true,
+    });
+    // Cam can't have driven where he hasn't been
+    expect(
+      withMark({ cam: true, laura: true, camDrove: true }, "cam", false),
+    ).toEqual({ cam: false, laura: true, camDrove: false });
+    // Other changes leave the rest alone
+    expect(
+      withMark({ cam: true, laura: false, camDrove: true }, "camDrove", false),
+    ).toEqual({ cam: true, laura: false, camDrove: false });
+    expect(
+      withMark({ cam: true, laura: false, camDrove: true }, "laura", true),
+    ).toEqual({ cam: true, laura: true, camDrove: true });
+    expect(linkedMark("cam")).toBe("camDrove");
+    expect(linkedMark("camDrove")).toBe("cam");
+    expect(linkedMark("laura")).toBeNull();
+  });
+
+  it("says where Cam drove in words", () => {
+    expect(describeVisit("FR", "both", true)).toBe(
+      "France: Cam and Laura have both been, and Cam has driven there",
+    );
+    expect(describeVisit("PE", "cam")).toBe("Peru: Cam has been");
+    expect(describeVisit("US", "cam", true)).toBe(
+      "United States: Cam has been, and driven there",
+    );
   });
 
   it("adds up the headline numbers", () => {
@@ -162,12 +209,12 @@ describe("visits", () => {
     expect(continentOf("ZZ")).toBeUndefined();
     expect(
       visitTotals([
-        { code: "FR", cam: true, laura: true },
-        { code: "IT", cam: true, laura: false },
-        { code: "JP", cam: false, laura: true },
-        { code: "PE", cam: true, laura: false },
+        { code: "FR", cam: true, laura: true, camDrove: false },
+        { code: "IT", cam: true, laura: false, camDrove: false },
+        { code: "JP", cam: false, laura: true, camDrove: false },
+        { code: "PE", cam: true, laura: false, camDrove: false },
         // A record left with nobody ticked doesn't count
-        { code: "BR", cam: false, laura: false },
+        { code: "BR", cam: false, laura: false, camDrove: false },
       ]),
     ).toEqual({
       countries: 4,
@@ -192,16 +239,17 @@ describe("visits", () => {
     expect(
       CountryVisitChange.safeParse({
         code: "FR",
-        traveller: "cam",
-        visited: true,
+        mark: "camDrove",
+        value: true,
       }).success,
     ).toBe(true);
     for (const change of [
-      { code: "ZZ", traveller: "cam", visited: true },
-      { code: "fr", traveller: "cam", visited: true },
-      { code: "FR/x", traveller: "cam", visited: true },
-      { code: "FR", traveller: "bob", visited: true },
-      { code: "FR", traveller: "cam", visited: "yes" },
+      { code: "ZZ", mark: "cam", value: true },
+      { code: "fr", mark: "cam", value: true },
+      { code: "FR/x", mark: "cam", value: true },
+      { code: "FR", mark: "bob", value: true },
+      { code: "FR", mark: "lauraDrove", value: true },
+      { code: "FR", mark: "cam", value: "yes" },
     ]) {
       expect(CountryVisitChange.safeParse(change).success).toBe(false);
     }

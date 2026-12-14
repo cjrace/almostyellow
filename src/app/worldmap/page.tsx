@@ -107,7 +107,16 @@ export default async function WorldMapPage() {
           </Group>
 
           <WorldMap visits={visits} regions={mapRegions}>
-            <WorldMapShapes statuses={statuses} />
+            <WorldMapShapes
+              statuses={statuses}
+              drove={
+                new Set(
+                  visits
+                    .filter((visit) => visit.camDrove)
+                    .map((visit) => visit.code),
+                )
+              }
+            />
           </WorldMap>
 
           {/* Only Cam and Laura can change the countries */}

@@ -15,13 +15,46 @@ export interface CountryVisits {
   code: string;
   cam: boolean;
   laura: boolean;
+  // Whether Cam has driven there, which means he has been there too
+  camDrove: boolean;
+}
+
+// The ticks on the admin page: each person's visit, and Cam's driving
+export const visitMarks = ["cam", "laura", "camDrove"] as const;
+export type VisitMark = (typeof visitMarks)[number];
+
+export const markNames: Record<VisitMark, string> = {
+  cam: "Cam",
+  laura: "Laura",
+  camDrove: "Cam drove",
+};
+
+// Changes one tick, keeping the others in step: driving somewhere means Cam
+// has been, and if he hasn't been he can't have driven there
+export function withMark(
+  visits: Omit<CountryVisits, "code">,
+  mark: VisitMark,
+  value: boolean,
+): Omit<CountryVisits, "code"> {
+  const next = { ...visits, [mark]: value };
+  if (mark === "camDrove" && value) next.cam = true;
+  if (mark === "cam" && !value) next.camDrove = false;
+  return next;
+}
+
+// The other tick a change can move, so both are saved or put back together
+export function linkedMark(mark: VisitMark): VisitMark | null {
+  if (mark === "cam") return "camDrove";
+  if (mark === "camDrove") return "cam";
+  return null;
 }
 
 // What the map shows for a country
 export type VisitStatus = "both" | "cam" | "laura" | "none";
 
-// The map's filter: everyone together, or one person's countries
-export const mapViews = ["combined", "cam", "laura"] as const;
+// The map's filter: everyone together, one person's countries, or where Cam
+// has driven
+export const mapViews = ["combined", "cam", "laura", "drove"] as const;
 export type MapView = (typeof mapViews)[number];
 
 export function isMapView(value: unknown): value is MapView {
@@ -53,7 +86,13 @@ export function statusOf(visits: {
 
 // A country's status in one view. Looking at one person's countries, a
 // country they shared counts as theirs and one they didn't as not visited.
-export function statusInView(status: VisitStatus, view: MapView): VisitStatus {
+// Where Cam has driven is drawn as his.
+export function statusInView(
+  status: VisitStatus,
+  view: MapView,
+  drove = false,
+): VisitStatus {
+  if (view === "drove") return drove ? "cam" : "none";
   if (view === "combined" || status === "none") return status;
   return status === "both" || status === view ? view : "none";
 }
@@ -80,18 +119,32 @@ export function whoHasBeen(status: VisitStatus): string {
   }
 }
 
-export function describeVisit(code: string, status: VisitStatus): string {
-  return `${countryName(code)}: ${whoHasBeen(status)}`;
+export const droveWords = "Cam has driven there";
+
+export function describeVisit(
+  code: string,
+  status: VisitStatus,
+  drove = false,
+): string {
+  // Cam's name once is enough when only he has been
+  const driving = !drove
+    ? ""
+    : status === "cam"
+      ? ", and driven there"
+      : `, and ${droveWords}`;
+  return `${countryName(code)}: ${whoHasBeen(status)}${driving}`;
 }
 
 export function continentOf(code: string): Continent | undefined {
   return continentsByCode.get(code);
 }
 
-// Whether a country counts in a view: anyone's in the combined view, or one
-// person's own
+// Whether a country counts in a view: anyone's in the combined view, one
+// person's own, or where Cam has driven
 export function visitedInView(visit: CountryVisits, view: MapView): boolean {
-  return view === "combined" ? visit.cam || visit.laura : visit[view];
+  if (view === "combined") return visit.cam || visit.laura;
+  if (view === "drove") return visit.camDrove;
+  return visit[view];
 }
 
 // The headline numbers above the map

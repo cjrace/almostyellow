@@ -19,10 +19,37 @@ function row(page: Page, country: string) {
     .filter({ hasText: new RegExp(`^${country}`) });
 }
 
+// A point on a country itself, for clicking. The middle of its outline may
+// be another country's, as the United States' reaches from Guam to Puerto
+// Rico.
+async function pointOn(page: Page, code: string) {
+  const position = await map(page)
+    .locator(`path[data-code="${code}"]`)
+    .evaluate((path) => {
+      const box = path.getBoundingClientRect();
+      const middle = { x: box.width / 2, y: box.height / 2 };
+      let best: { x: number; y: number } | null = null;
+      for (let x = 2; x < box.width; x += 4) {
+        for (let y = 2; y < box.height; y += 4) {
+          if (document.elementFromPoint(box.x + x, box.y + y) !== path)
+            continue;
+          const nearer =
+            !best ||
+            Math.hypot(x - middle.x, y - middle.y) <
+              Math.hypot(best.x - middle.x, best.y - middle.y);
+          if (nearer) best = { x, y };
+        }
+      }
+      return best;
+    });
+  if (!position) throw new Error(`Nowhere to click on ${code}`);
+  return position;
+}
+
 // The Combined, Cam and Laura choice
 function whose(page: Page, name: string) {
   return page
-    .getByRole("radiogroup", { name: "Whose countries" })
+    .getByRole("radiogroup", { name: "Which countries" })
     .getByText(name, { exact: true });
 }
 
@@ -84,6 +111,9 @@ test.describe("A visitor to the world map", () => {
     await expect(row(page, "Peru")).toContainText("Cam");
     await expect(row(page, "San Marino")).toContainText("Cam");
     await expect(row(page, "Japan")).toContainText("Laura");
+    // A steering wheel, with words for screen readers, where Cam has driven
+    await expect(row(page, "France")).toContainText("Cam has driven there");
+    await expect(row(page, "Peru")).not.toContainText("driven");
 
     // A continent can be folded away
     await listPanel(page)
@@ -117,6 +147,42 @@ test.describe("A visitor to the world map", () => {
 
     await search.fill("");
     await expect(row(page, "France")).toBeVisible();
+  });
+
+  test("can see where Cam has driven, on the map and in the list", async ({
+    page,
+  }) => {
+    await page.goto("/worldmap");
+    await whose(page, "Cam drove").click();
+    await expect(page).toHaveURL("/worldmap?view=drove");
+    await expect(map(page)).toHaveAttribute("data-view", "drove");
+    await expect(page.getByRole("list", { name: "Key" })).toHaveText(
+      /^Cam has driven \(\d+\)$/,
+    );
+
+    // Cam has driven in the United States, but only been to Peru
+    const driven = map(page).locator('path[data-code="US"]');
+    const blank = await map(page)
+      .locator('path[data-code="PE"]')
+      .evaluate((path) => getComputedStyle(path).fill);
+    await expect(driven).not.toHaveCSS("fill", blank);
+    await driven.click({ position: await pointOn(page, "US") });
+    await expect(page.locator("#wm-details")).toHaveText(
+      "United States: Cam has been, and driven there",
+    );
+
+    await page.getByRole("tab", { name: "List" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Where Cam has driven" }),
+    ).toBeVisible();
+    await expect(row(page, "France")).toBeVisible();
+    await expect(row(page, "United States")).toBeVisible();
+    await expect(row(page, "Peru")).toHaveCount(0);
+
+    await listPanel(page).getByLabel("Find a country").fill("france");
+    await expect(listPanel(page).getByRole("listitem")).toHaveText(
+      "France: Cam and Laura have both been, and Cam has driven there",
+    );
   });
 
   test("can look at one person's countries, and share that view", async ({

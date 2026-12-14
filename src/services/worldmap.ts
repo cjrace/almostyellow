@@ -7,8 +7,9 @@ import { adminDb } from "@/firebase/admin";
 import { CountryVisitChange } from "@/firebase/records";
 import {
   isCountryCode,
+  withMark,
   type CountryVisits,
-  type Traveller,
+  type VisitMark,
 } from "@/worldmap/visits";
 
 // The world map is public, so it is read on the server and needs no sign-in.
@@ -21,6 +22,19 @@ const COLLECTION = "visitedCountries";
 interface StoredVisits {
   cam?: unknown;
   laura?: unknown;
+  camDrove?: unknown;
+}
+
+// Reads a stored document. Driving only counts where Cam has been, which
+// the actions below always keep true.
+function visitsFrom(code: string, data: StoredVisits): CountryVisits {
+  const cam = data.cam === true;
+  return {
+    code,
+    cam,
+    laura: data.laura === true,
+    camDrove: cam && data.camDrove === true,
+  };
 }
 
 export async function readVisitedCountries(): Promise<CountryVisits[]> {
@@ -30,14 +44,7 @@ export async function readVisitedCountries(): Promise<CountryVisits[]> {
       snapshot.docs
         // Ignore anything that isn't a country on the map
         .filter((doc) => isCountryCode(doc.id))
-        .map((doc) => {
-          const data = doc.data() as StoredVisits;
-          return {
-            code: doc.id,
-            cam: data.cam === true,
-            laura: data.laura === true,
-          };
-        })
+        .map((doc) => visitsFrom(doc.id, doc.data() as StoredVisits))
         .filter((visits) => visits.cam || visits.laura)
     );
   } catch (error) {
@@ -48,33 +55,34 @@ export async function readVisitedCountries(): Promise<CountryVisits[]> {
   }
 }
 
-// Marks one person as having been to a country or not, leaving the other
-// person's visit as it is, and returns the country's visits afterwards
+// Changes one tick for a country: whether one person has been, or whether
+// Cam has driven there. Leaves the other ticks as they are, apart from
+// keeping driving and Cam's visit in step, and returns the country's visits
+// afterwards.
 export async function setCountryVisited(
   code: string,
-  traveller: Traveller,
-  visited: boolean,
+  mark: VisitMark,
+  value: boolean,
 ): Promise<CountryVisits> {
   await requireAuth();
 
-  const change = CountryVisitChange.parse({ code, traveller, visited });
+  const change = CountryVisitChange.parse({ code, mark, value });
   const ref = adminDb().collection(COLLECTION).doc(change.code);
 
   try {
     const saved = await adminDb().runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
-      const stored = (snapshot.data() ?? {}) as StoredVisits;
+      const stored = visitsFrom(change.code, snapshot.data() ?? {});
       const visits: CountryVisits = {
+        ...withMark(stored, change.mark, change.value),
         code: change.code,
-        cam: stored.cam === true,
-        laura: stored.laura === true,
-        [change.traveller]: change.visited,
       };
 
       if (visits.cam || visits.laura) {
         tx.set(ref, {
           cam: visits.cam,
           laura: visits.laura,
+          camDrove: visits.camDrove,
           updatedAt: FieldValue.serverTimestamp(),
         });
       } else {

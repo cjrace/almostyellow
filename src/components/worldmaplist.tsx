@@ -9,15 +9,17 @@ import {
   Text,
   TextInput,
   Title,
+  VisuallyHidden,
 } from "@mantine/core";
-import { IconSearch } from "@tabler/icons-react";
+import { IconSearch, IconSteeringWheel } from "@tabler/icons-react";
 import styles from "@/styles/worldmap.module.css";
 import { continents, countries } from "@/worldmap/countries";
 import {
+  describeVisit,
+  droveWords,
   statusOf,
   travellerNames,
   visitedInView,
-  whoHasBeen,
   type CountryVisits,
   type MapView,
   type VisitStatus,
@@ -52,6 +54,16 @@ function Who({ status }: { status: VisitStatus }) {
   );
 }
 
+// Where Cam has driven: an icon, with words for screen readers
+function Drove() {
+  return (
+    <span className={styles.wheel}>
+      <IconSteeringWheel size={14} aria-hidden />
+      <VisuallyHidden>{droveWords}</VisuallyHidden>
+    </span>
+  );
+}
+
 // Ignores case and accents, so "aland" finds Åland Islands
 function simplify(text: string) {
   return text
@@ -65,9 +77,18 @@ interface Row {
   code: string;
   name: string;
   status: VisitStatus;
+  drove: boolean;
 }
 
-function CountryRows({ rows, showWho }: { rows: Row[]; showWho: boolean }) {
+function CountryRows({
+  rows,
+  showWho,
+  showDrove,
+}: {
+  rows: Row[];
+  showWho: boolean;
+  showDrove: boolean;
+}) {
   return (
     <SimpleGrid
       component="ul"
@@ -83,6 +104,7 @@ function CountryRows({ rows, showWho }: { rows: Row[]; showWho: boolean }) {
           <Group gap={6} wrap="wrap" align="baseline">
             <Text size="sm">{row.name}</Text>
             {showWho ? <Who status={row.status} /> : null}
+            {showDrove && row.drove ? <Drove /> : null}
           </Group>
         </li>
       ))}
@@ -109,11 +131,18 @@ export default function WorldMapList({
       .filter((visit) => visitedInView(visit, view))
       .map((visit) => visit.code),
   );
+  const droveIn = new Set(
+    visits.filter((visit) => visit.camDrove).map((visit) => visit.code),
+  );
   const rowFor = ({ code, name }: { code: string; name: string }): Row => ({
     code,
     name,
     status: statuses.get(code) ?? "none",
+    drove: droveIn.has(code),
   });
+  // Every country in the driving view is one Cam drove in, and Laura's
+  // view isn't about him, so the icon only shows in the other two
+  const showDrove = view === "combined" || view === "cam";
 
   const sections = continents
     .map((continent) => {
@@ -142,7 +171,9 @@ export default function WorldMapList({
       <Title order={2} size="h3">
         {view === "combined"
           ? "The countries we've been to"
-          : `${travellerNames[view]}'s countries`}
+          : view === "drove"
+            ? "Where Cam has driven"
+            : `${travellerNames[view]}'s countries`}
       </Title>
 
       <TextInput
@@ -162,6 +193,20 @@ export default function WorldMapList({
           : ""}
       </Text>
 
+      {/* A key for the icon. Screen readers hear the words on each row. */}
+      {!search &&
+      showDrove &&
+      sections.some((section) => section.rows.some((row) => row.drove)) ? (
+        <Group gap={6} aria-hidden>
+          <span className={styles.wheel}>
+            <IconSteeringWheel size={14} />
+          </span>
+          <Text size="sm" c="dimmed">
+            {droveWords}
+          </Text>
+        </Group>
+      ) : null}
+
       {search ? (
         <Stack gap={6} component="ul" m={0} p={0} className={styles.rows}>
           {matches.map((row) => (
@@ -170,7 +215,9 @@ export default function WorldMapList({
                 <Text span fw={700} inherit>
                   {row.name}
                 </Text>
-                {`: ${whoHasBeen(row.status)}`}
+                {describeVisit(row.code, row.status, row.drove).slice(
+                  row.name.length,
+                )}
               </Text>
             </li>
           ))}
@@ -198,7 +245,11 @@ export default function WorldMapList({
                 </Text>
               </Accordion.Control>
               <Accordion.Panel>
-                <CountryRows rows={rows} showWho={view === "combined"} />
+                <CountryRows
+                  rows={rows}
+                  showWho={view === "combined"}
+                  showDrove={showDrove}
+                />
               </Accordion.Panel>
             </Accordion.Item>
           ))}

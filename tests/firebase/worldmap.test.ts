@@ -37,9 +37,27 @@ describe("reading", () => {
     const visits = await readVisitedCountries();
     expect(visits.sort((a, b) => a.code.localeCompare(b.code))).toEqual(
       visitedCountries
-        .map(({ id, cam, laura }) => ({ code: id, cam, laura }))
+        .map(({ id, cam, laura, camDrove }) => ({
+          code: id,
+          cam,
+          laura,
+          camDrove,
+        }))
         .sort((a, b) => a.code.localeCompare(b.code)),
     );
+  });
+
+  test("reads countries saved before driving was kept as not driven", async () => {
+    await collection().doc("DE").set({ cam: true, laura: false });
+    const germany = (await readVisitedCountries()).find(
+      (visit) => visit.code === "DE",
+    );
+    expect(germany).toEqual({
+      code: "DE",
+      cam: true,
+      laura: false,
+      camDrove: false,
+    });
   });
 
   test("leaves out documents that aren't countries on the map or have nobody", async () => {
@@ -61,13 +79,15 @@ describe("changing", () => {
       code: "DE",
       cam: false,
       laura: true,
+      camDrove: false,
     });
 
     const data = await stored("DE");
-    expect(data).toMatchObject({ cam: false, laura: true });
+    expect(data).toMatchObject({ cam: false, laura: true, camDrove: false });
     expect(data?.updatedAt).toBeDefined();
     expect(Object.keys(data ?? {}).sort()).toEqual([
       "cam",
+      "camDrove",
       "laura",
       "updatedAt",
     ]);
@@ -89,6 +109,7 @@ describe("changing", () => {
       code: "PE",
       cam: false,
       laura: false,
+      camDrove: false,
     });
     expect(await stored("PE")).toBeUndefined();
   });
@@ -101,14 +122,46 @@ describe("changing", () => {
     expect(await stored("NO")).toMatchObject({ cam: true, laura: true });
   });
 
+  test("driving somewhere marks Cam as having been", async () => {
+    await expect(setCountryVisited("DE", "camDrove", true)).resolves.toEqual({
+      code: "DE",
+      cam: true,
+      laura: false,
+      camDrove: true,
+    });
+    expect(await stored("DE")).toMatchObject({ cam: true, camDrove: true });
+  });
+
+  test("unticking driving keeps Cam's visit", async () => {
+    // Cam has driven in the United States in the fixtures
+    await setCountryVisited("US", "camDrove", false);
+    expect(await stored("US")).toMatchObject({ cam: true, camDrove: false });
+  });
+
+  test("unticking Cam unticks his driving, and keeps Laura's visit", async () => {
+    // Both have been to France, and Cam has driven there
+    await setCountryVisited("FR", "cam", false);
+    expect(await stored("FR")).toMatchObject({
+      cam: false,
+      laura: true,
+      camDrove: false,
+    });
+  });
+
+  test("unticking Cam where only he had been removes the country", async () => {
+    await setCountryVisited("US", "cam", false);
+    expect(await stored("US")).toBeUndefined();
+  });
+
   test.each([
     ["an unknown code", "ZZ", "cam"],
     ["a lower-case code", "de", "cam"],
     ["a path", "GB/x/y", "cam"],
     ["an unknown person", "DE", "bob"],
-  ])("refuses %s and writes nothing", async (_, code, traveller) => {
+    ["driving for Laura", "DE", "lauraDrove"],
+  ])("refuses %s and writes nothing", async (_, code, mark) => {
     await expect(
-      setCountryVisited(code, traveller as "cam", true),
+      setCountryVisited(code, mark as "cam", true),
     ).rejects.toThrow();
     const snapshot = await collection().get();
     expect(snapshot.size).toBe(visitedCountries.length);

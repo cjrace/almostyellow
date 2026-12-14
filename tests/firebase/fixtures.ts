@@ -109,17 +109,17 @@ export const films = [
 ];
 
 // Documents are named by country code. San Marino is small enough to be
-// drawn as a dot. Some tests count these, so update them together.
+// drawn as a dot. Cam has driven in France and the United States. Some tests count these, so update them together.
 export const visitedCountries = [
-  { id: "GB", cam: true, laura: true, updatedAt: CREATED },
-  { id: "FR", cam: true, laura: true, updatedAt: CREATED },
-  { id: "IT", cam: true, laura: true, updatedAt: CREATED },
-  { id: "SM", cam: true, laura: false, updatedAt: CREATED },
-  { id: "US", cam: true, laura: false, updatedAt: CREATED },
-  { id: "PE", cam: true, laura: false, updatedAt: CREATED },
-  { id: "JP", cam: false, laura: true, updatedAt: CREATED },
-  { id: "BR", cam: false, laura: true, updatedAt: CREATED },
-  { id: "PT", cam: false, laura: true, updatedAt: CREATED },
+  { id: "GB", cam: true, laura: true, camDrove: false, updatedAt: CREATED },
+  { id: "FR", cam: true, laura: true, camDrove: true, updatedAt: CREATED },
+  { id: "IT", cam: true, laura: true, camDrove: false, updatedAt: CREATED },
+  { id: "SM", cam: true, laura: false, camDrove: false, updatedAt: CREATED },
+  { id: "US", cam: true, laura: false, camDrove: true, updatedAt: CREATED },
+  { id: "PE", cam: true, laura: false, camDrove: false, updatedAt: CREATED },
+  { id: "JP", cam: false, laura: true, camDrove: false, updatedAt: CREATED },
+  { id: "BR", cam: false, laura: true, camDrove: false, updatedAt: CREATED },
+  { id: "PT", cam: false, laura: true, camDrove: false, updatedAt: CREATED },
 ];
 
 // The real catalogue, which is public and holds nothing personal, so the

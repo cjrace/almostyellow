@@ -24,6 +24,7 @@ import styles from "@/styles/worldmap.module.css";
 import {
   countryName,
   describeVisit,
+  droveWords,
   isCountryCode,
   isMapView,
   statusInView,
@@ -54,6 +55,7 @@ const viewOptions: { value: MapView; label: string }[] = [
   { value: "combined", label: "Combined" },
   { value: "cam", label: "Cam" },
   { value: "laura", label: "Laura" },
+  { value: "drove", label: "Cam drove" },
 ];
 
 // The map, or the same countries written out
@@ -94,7 +96,15 @@ function Swatch({ status }: { status: VisitStatus }) {
 }
 
 // What a country's label on the map says
-function Label({ code, status }: { code: string; status: VisitStatus }) {
+function Label({
+  code,
+  status,
+  drove,
+}: {
+  code: string;
+  status: VisitStatus;
+  drove: boolean;
+}) {
   return (
     <>
       <span className={styles.dot} data-status={status} />
@@ -102,6 +112,12 @@ function Label({ code, status }: { code: string; status: VisitStatus }) {
         <strong>{countryName(code)}</strong>
         <br />
         {whoHasBeen(status).replace(/^n/, "N")}
+        {drove ? (
+          <>
+            <br />
+            {droveWords}
+          </>
+        ) : null}
       </span>
     </>
   );
@@ -119,7 +135,8 @@ function visitedCentre(svg: SVGSVGElement, viewBox: string, view: MapView) {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const path of svg.querySelectorAll<SVGPathElement>("path[data-code]")) {
     const status = path.dataset.status as VisitStatus | undefined;
-    if (!status || statusInView(status, view) === "none") continue;
+    const drove = path.dataset.drove === "true";
+    if (!status || statusInView(status, view, drove) === "none") continue;
     const bounds = path.getBBox();
     // Only the parts inside the region count
     const l = Math.max(bounds.x, box.x);
@@ -214,6 +231,9 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
     visits.map((visit) => [visit.code, statusOf(visit)]),
   );
   const statusFor = (code: string) => statuses.get(code) ?? "none";
+  const droveIn = new Set(
+    visits.filter((visit) => visit.camDrove).map((visit) => visit.code),
+  );
 
   const camCount = visits.filter((visit) => visit.cam).length;
   const lauraCount = visits.filter((visit) => visit.laura).length;
@@ -342,7 +362,9 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
   // The picked country is drawn again on top so its edge isn't hidden. The
   // copy only gets the styles that don't depend on the view, so its fill is
   // set here.
-  const shownStatus = shown ? statusInView(statusFor(shown), view) : "none";
+  const shownStatus = shown
+    ? statusInView(statusFor(shown), view, droveIn.has(shown))
+    : "none";
   const highlight = shown
     ? `#wm-country-${shown}, #wm-marker-${shown} { fill: ${fills[shownStatus]}; stroke: var(--mantine-color-text); stroke-width: 2.5px; }` +
       (shownStatus === "none"
@@ -353,27 +375,29 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
   // The key for this view, with how many countries each colour covers. Land
   // nobody has been to needs no explaining.
   const legend: { status: VisitStatus; label: string; count: number }[] =
-    view === "combined"
-      ? [
-          { status: "both", label: statusLabels.both, count: bothCount },
-          {
-            status: "cam",
-            label: statusLabels.cam,
-            count: camCount - bothCount,
-          },
-          {
-            status: "laura",
-            label: statusLabels.laura,
-            count: lauraCount - bothCount,
-          },
-        ]
-      : [
-          {
-            status: view,
-            label: `${travellerNames[view]} has been`,
-            count: view === "cam" ? camCount : lauraCount,
-          },
-        ];
+    view === "drove"
+      ? [{ status: "cam", label: "Cam has driven", count: droveIn.size }]
+      : view === "combined"
+        ? [
+            { status: "both", label: statusLabels.both, count: bothCount },
+            {
+              status: "cam",
+              label: statusLabels.cam,
+              count: camCount - bothCount,
+            },
+            {
+              status: "laura",
+              label: statusLabels.laura,
+              count: lauraCount - bothCount,
+            },
+          ]
+        : [
+            {
+              status: view,
+              label: `${travellerNames[view]} has been`,
+              count: view === "cam" ? camCount : lauraCount,
+            },
+          ];
 
   // The dots' radius in map units, so they look the same size at any zoom.
   // Zooming in makes the map wider, but the dots stay the size they were.
@@ -382,7 +406,7 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
       ? (markerRadius(drawnWidth / zoom) * box.width) / drawnWidth
       : (5 * box.width) / 1000;
 
-  const summary = `World map of the countries we have been to. Cam has been to ${String(camCount)} and Laura to ${String(lauraCount)}, ${String(bothCount)} of them both. Choose List to read the countries by name.`;
+  const summary = `World map of the countries we have been to. Cam has been to ${String(camCount)} and Laura to ${String(lauraCount)}, ${String(bothCount)} of them both, and Cam has driven in ${String(droveIn.size)}. Choose List to read the countries by name.`;
 
   return (
     <Tabs
@@ -408,8 +432,9 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
 
         {/* Applies to the map and the list alike */}
         <SegmentedControl
-          aria-label="Whose countries"
+          aria-label="Which countries"
           className={styles.whose}
+          classNames={{ label: styles.whoseLabel }}
           value={view}
           onChange={(value) => {
             setParam("view", value, "combined");
@@ -544,7 +569,11 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
               aria-hidden
             >
               {pointedAt ? (
-                <Label code={pointedAt} status={statusFor(pointedAt)} />
+                <Label
+                  code={pointedAt}
+                  status={statusFor(pointedAt)}
+                  drove={droveIn.has(pointedAt)}
+                />
               ) : null}
             </div>
             <div
@@ -556,7 +585,11 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
               data-right={corner.right}
             >
               {picked ? (
-                <Label code={picked} status={statusFor(picked)} />
+                <Label
+                  code={picked}
+                  status={statusFor(picked)}
+                  drove={droveIn.has(picked)}
+                />
               ) : null}
             </div>
           </div>
@@ -565,7 +598,9 @@ export default function WorldMap({ visits, regions, children }: WorldMapProps) {
             Point at or tap a country to see who has been.
           </Text>
           <VisuallyHidden id="wm-details" role="status">
-            {shown ? describeVisit(shown, statusFor(shown)) : ""}
+            {shown
+              ? describeVisit(shown, statusFor(shown), droveIn.has(shown))
+              : ""}
           </VisuallyHidden>
         </Stack>
       </Tabs.Panel>

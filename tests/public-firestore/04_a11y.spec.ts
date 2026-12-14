@@ -146,6 +146,13 @@ for (const scheme of schemes) {
       await page.getByLabel("Find a country").fill("chile");
       await expect(page.getByText("1 country matches")).toBeVisible();
       await expectNoUnexpectedAxeViolations(page);
+
+      // And the map of where Cam has driven
+      await page.goto("/worldmap?view=drove");
+      await expect(page.getByRole("list", { name: "Key" })).toContainText(
+        "Cam has driven",
+      );
+      await expectNoUnexpectedAxeViolations(page);
     });
 
     test("Cocktails pass accessibility checks with no search results", async ({
