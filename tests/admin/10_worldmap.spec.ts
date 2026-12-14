@@ -37,6 +37,17 @@ async function signInTo(page: Page, path: string) {
   ]);
 }
 
+// Opens a continent's section and waits for it to finish opening. Its rows
+// count as visible and still while it grows, so a click straight away can
+// land on a tick box nobody could see yet, and the page never scrolls to it.
+// Mantine sets the height while it animates and removes it at the end.
+async function openContinent(page: Page, continent: string) {
+  await page.getByRole("button", { name: new RegExp(`^${continent}`) }).click();
+  await expect(
+    page.getByRole("region", { name: new RegExp(`^${continent}`) }),
+  ).not.toHaveAttribute("style", /height/);
+}
+
 test("A signed-in admin can add and remove a country on the world map", async ({
   page,
 }, testInfo) => {
@@ -221,7 +232,7 @@ test.describe("A signed-in admin browsing the countries by continent", () => {
 
   test("can list only the countries we've been to", async ({ page }) => {
     await page.getByText("Been to", { exact: true }).click();
-    await page.getByRole("button", { name: /^South America/ }).click();
+    await openContinent(page, "South America");
     const southAmerica = page.getByRole("table", {
       name: "Countries in South America",
     });
@@ -243,7 +254,7 @@ test.describe("A signed-in admin browsing the countries by continent", () => {
     page,
   }) => {
     await page.getByText("Not been yet", { exact: true }).click();
-    await page.getByRole("button", { name: /^Europe/ }).click();
+    await openContinent(page, "Europe");
     const europe = page.getByRole("table", { name: "Countries in Europe" });
     await expect(
       europe.getByRole("rowheader", { name: "Germany" }),
@@ -281,7 +292,7 @@ test.describe("A signed-in admin browsing the countries by continent", () => {
       if (route.request().method() === "POST") await route.abort();
       else await route.continue();
     });
-    await page.getByRole("button", { name: /^Europe/ }).click();
+    await openContinent(page, "Europe");
     const box = page.getByRole("checkbox", { name: "Cam has been to Germany" });
     await box.click();
 

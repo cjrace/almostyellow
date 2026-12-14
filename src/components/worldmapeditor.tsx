@@ -353,7 +353,12 @@ export default function WorldMapEditor({
               (country) => country.continent === continent,
             );
             return (
-              <Accordion.Item key={continent} value={continent}>
+              // Without spaces, as Mantine builds the section's ids from it
+              // and a space would split the label's id in two
+              <Accordion.Item
+                key={continent}
+                value={continent.toLowerCase().replace(/ /g, "-")}
+              >
                 <Accordion.Control>
                   <Text fw={500}>{continent}</Text>
                   <Text size="sm" c="dimmed">
