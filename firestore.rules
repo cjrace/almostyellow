@@ -163,6 +163,9 @@ service cloud.firestore {
       allow delete: if isAuthorized();
     }
 
+    // Rate limits for the shopping list API, src/services/shoppingapi.ts
+    match /apiLimits/{id} { allow read, write: if false; }
+
     // Uno uses authenticated server actions only, including its public reads.
     // Scoring leases and event account identifiers stay private to the server.
     match /uno/{id} { allow read, write: if false; }

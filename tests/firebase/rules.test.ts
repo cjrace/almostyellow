@@ -189,6 +189,35 @@ describe.each([
   });
 });
 
+test("an item added through the shopping list API can be ticked and deleted", async () => {
+  // As src/services/shoppingapi.ts writes it, bypassing the rules
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "shoppingItems", "from-api"), {
+      ...valid.shoppingItems(),
+      updatedBy: "api:chatgpt",
+    });
+  });
+  const db = signedInAs(users.alice.uid);
+  await assertSucceeds(
+    updateDoc(
+      doc(db, "shoppingItems", "from-api"),
+      validChange.shoppingItems(),
+    ),
+  );
+  await assertSucceeds(deleteDoc(doc(db, "shoppingItems", "from-api")));
+});
+
+test("the shopping list API's rate limits are closed to browsers", async () => {
+  for (const db of [anonymous(), signedInAs(users.alice.uid)]) {
+    await assertFails(getDocs(collection(db, "apiLimits")));
+    await assertFails(getDoc(doc(db, "apiLimits", "shopping-chatgpt")));
+    await assertFails(
+      setDoc(doc(db, "apiLimits", "shopping-chatgpt"), { requests: 0 }),
+    );
+    await assertFails(deleteDoc(doc(db, "apiLimits", "shopping-chatgpt")));
+  }
+});
+
 test.each(SHOPPING_COLLECTIONS)(
   "a change to %s cannot be made in someone else's name",
   async (name, id) => {

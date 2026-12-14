@@ -97,6 +97,10 @@ See [Uno tracker](docs/uno.md) for scoring, offline storage, historic games and 
 
 See [Quiz buzzer](docs/buzzer.md) for rooms, guest identities, recovery and validation.
 
+## Shopping list API
+
+See [Shopping list API](docs/shoppingapi.md) for adding items to the shopping list from ChatGPT or other services.
+
 ## Deployment
 
 This site is deployed to the following places using [Vercel](https://vercel.com/), deploys are triggered from pushes to the `main` branch.
