@@ -309,10 +309,21 @@ describe("timestamps", () => {
   test.each(TIMESTAMPED_COLLECTIONS)(
     "%s createdAt cannot be changed",
     async (name) => {
+      // Created long ago. A record created just before could share the
+      // update's timestamp on a coarse clock, so createdAt would not change.
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), name, "existing"), {
+          ...valid[name](),
+          createdAt: longAgo,
+          updatedAt: longAgo,
+        });
+      });
       const ref = doc(db(), name, "existing");
-      await assertSucceeds(setDoc(ref, valid[name]()));
       await assertFails(
-        updateDoc(ref, { createdAt: longAgo, updatedAt: serverTimestamp() }),
+        updateDoc(ref, {
+          createdAt: new Date("2001-01-01T00:00:00Z"),
+          updatedAt: serverTimestamp(),
+        }),
       );
       await assertFails(
         updateDoc(ref, {
