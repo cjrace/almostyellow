@@ -83,6 +83,7 @@ function CountryTable({
               <Table.Td key={traveller}>
                 <Group justify="center">
                   <Checkbox
+                    size="md"
                     aria-label={`${travellerNames[traveller]} has been to ${country.name}`}
                     checked={visitsFor(country.code)[traveller]}
                     onChange={(event) => {
@@ -135,6 +136,16 @@ export default function WorldMapEditor({
     (country) =>
       simplify(country.name).includes(query) && matchesFilter(country),
   );
+
+  // Says why a search lists nothing, as the filter may be hiding the matches
+  let noMatches = "";
+  if (query && shown.length === 0) {
+    const hidden = countries.some(({ name }) => simplify(name).includes(query));
+    const label = filterOptions.find(({ value }) => value === filter)?.label;
+    noMatches = hidden
+      ? `No countries matching "${search}" are in "${String(label)}". Choose All to see every match.`
+      : `No countries match "${search}".`;
+  }
 
   function changeFilter(value: string) {
     setFilter(value as Filter);
@@ -228,9 +239,15 @@ export default function WorldMapEditor({
         </Box>
       </Group>
 
-      <Text role="status" size="sm" mih="1.5em">
-        {message}
-      </Text>
+      <Box>
+        <Text role="status" size="sm" mih="1.5em">
+          {message}
+        </Text>
+        {/* Always on the page, so screen readers announce what appears */}
+        <Text role="status" c="dimmed">
+          {noMatches}
+        </Text>
+      </Box>
 
       {query ? (
         // Searching lists every match together, with its continent
@@ -242,9 +259,7 @@ export default function WorldMapEditor({
             visitsFor={visitsFor}
             onChange={onChange}
           />
-        ) : (
-          <Text c="dimmed">No countries match &quot;{search}&quot;.</Text>
-        )
+        ) : null
       ) : (
         <Accordion
           multiple

@@ -193,4 +193,32 @@ test.describe("A signed-in admin browsing the countries by continent", () => {
       0,
     );
   });
+
+  test("is told when the filter hides what they searched for", async ({
+    page,
+  }) => {
+    // Both of us have been to France in the fixtures
+    await page.getByText("Not been yet", { exact: true }).click();
+    const search = page.getByLabel("Find a country");
+    await search.fill("france");
+    const status = page.getByRole("status");
+    await expect(
+      status.filter({ hasText: 'No countries matching "france"' }),
+    ).toHaveText(
+      'No countries matching "france" are in "Not been yet". Choose All to see every match.',
+    );
+
+    await search.fill("narnia");
+    await expect(status.filter({ hasText: "narnia" })).toHaveText(
+      'No countries match "narnia".',
+    );
+  });
+
+  test("has tick boxes at least 24 pixels across", async ({ page }) => {
+    await page.getByLabel("Find a country").fill("france");
+    const box = page.getByRole("checkbox", { name: "Cam has been to France" });
+    const bounds = await box.boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(24);
+    expect(bounds?.height).toBeGreaterThanOrEqual(24);
+  });
 });
