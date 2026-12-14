@@ -6,8 +6,14 @@
 // country is one path; very small countries also have a marker point, to
 // draw a dot people can see and tap.
 export const regions = {
-  world: "0 0 2000 973",
+  world: "0 0 2000 889",
+  globe: "0 0 2000 973",
+  africa: "855 213 468 534",
+  asia: "1113 105 699 464",
   europe: "872 36 343 205",
+  northAmerica: "58 23 756 412",
+  oceania: "1521 471 479 352",
+  southAmerica: "544 389 309 480",
 } as const;
 
 export const sphere =

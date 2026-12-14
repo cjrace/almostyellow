@@ -226,9 +226,17 @@ function viewBoxFor(west: number, south: number, east: number, north: number) {
   return `${String(x)} ${String(y)} ${String(Math.ceil(Math.max(...xs)) - x)} ${String(Math.ceil(Math.max(...ys)) - y)}`;
 }
 
+// The world stops at 60° south, leaving out Antarctica, which takes a sixth of
+// the height. The whole globe is kept for when someone has been there.
 const regions = {
-  world: `0 0 ${String(WIDTH)} ${String(height)}`,
+  world: viewBoxFor(-180, -60, 180, 90),
+  globe: `0 0 ${String(WIDTH)} ${String(height)}`,
+  africa: viewBoxFor(-26, -36, 58, 38),
+  asia: viewBoxFor(26, -11, 146, 56),
   europe: viewBoxFor(-25, 34, 42, 71),
+  northAmerica: viewBoxFor(-170, 7, -52, 75),
+  oceania: viewBoxFor(112, -48, 180, 2),
+  southAmerica: viewBoxFor(-82, -56, -34, 13),
 };
 
 const header = `// Written by scripts/generate-world-map.mts from Natural Earth's 1:50m

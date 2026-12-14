@@ -81,8 +81,8 @@ describe("map data", () => {
     }
   });
 
-  it("has regions inside the world", () => {
-    const world = parseViewBox(regions.world);
+  it("has regions inside the globe", () => {
+    const world = parseViewBox(regions.globe);
     for (const viewBox of Object.values(regions)) {
       const region = parseViewBox(viewBox);
       expect(region.width).toBeGreaterThan(0);
@@ -123,6 +123,19 @@ describe("visits", () => {
       "Germany: neither of us has been yet",
     );
     expect(countryName("BA")).toBe("Bosnia and Herzegovina");
+  });
+
+  it("leaves Antarctica out of the world, but not the globe", () => {
+    const world = parseViewBox(regions.world);
+    const globe = parseViewBox(regions.globe);
+    expect(world.width).toBe(globe.width);
+    expect(world.height).toBeLessThan(globe.height * 0.95);
+    // The southern tip of South America is still on the world
+    expect(world.height).toBeGreaterThan(
+      parseViewBox(regions.southAmerica).y +
+        parseViewBox(regions.southAmerica).height -
+        1,
+    );
   });
 
   it("only accepts the map's views", () => {
