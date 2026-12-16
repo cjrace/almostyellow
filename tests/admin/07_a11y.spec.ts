@@ -145,6 +145,8 @@ for (const scheme of schemes) {
         .getByRole("button", { name: "Add item(s) and close modal" })
         .click();
 
+      // Wait for the add dialog to give focus back before using the handle
+      await expect(page.locator("#add-items")).toBeFocused();
       const move = page.getByRole("button", { name: `Move ${second}` });
       await move.click();
       await expect(
@@ -224,7 +226,7 @@ for (const scheme of schemes) {
         await page.keyboard.press("Enter");
         await page.getByRole("menuitem", { name: "Delete" }).click();
         const confirm = page.getByRole("dialog", { name: "Delete Hardware?" });
-        await expect(confirm).toContainText("the 1 item on it");
+        await expect(confirm).toContainText("along with 1 item still to get");
         await expectNoUnexpectedAxeViolations(page);
         await confirm.getByRole("button", { name: "Cancel" }).click();
         await expect(options).toBeFocused();
@@ -267,6 +269,50 @@ test(
   },
 );
 
+test(
+  "Items move without sliding when reduced motion is preferred",
+  { tag: "@desktop" },
+  async ({ page }) => {
+    const first = `Motion test ${randomUUID()}`;
+    const second = `Motion test ${randomUUID()}`;
+    await signIn(page);
+    await page.goto("/admin/chopinliszt");
+    await page.getByRole("button", { name: "Add new item(s)" }).click();
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${first}\n${second}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+
+    // Wait for the add dialog to give focus back before using the handle
+    await expect(page.locator("#add-items")).toBeFocused();
+    const move = page.getByRole("button", { name: `Move ${second}` });
+    const sliding = page.locator('main div[style*="transform 200ms"]');
+    const pickUp = async () => {
+      await move.focus();
+      await page.keyboard.press("Space");
+      await expect(move).toHaveAttribute("aria-pressed", "true");
+    };
+    await pickUp();
+    await expect(sliding).not.toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(move).not.toHaveAttribute("aria-pressed", "true");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await pickUp();
+    await page.keyboard.press("ArrowUp");
+    await expect(
+      page.getByRole("status").filter({ hasText: `${second} is at` }),
+    ).toHaveCount(1);
+    await expect(sliding).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: `Delete ${first}` }).click();
+    await page.getByRole("button", { name: `Delete ${second}` }).click();
+  },
+);
+
 // Moving an item from the menu its handle opens puts focus back on that
 // handle, ready to move it again
 test(
@@ -285,6 +331,8 @@ test(
       .getByRole("button", { name: "Add item(s) and close modal" })
       .click();
 
+    // Wait for the add dialog to give focus back before using the handle
+    await expect(page.locator("#add-items")).toBeFocused();
     const move = page.getByRole("button", { name: `Move ${second}` });
     await move.tap();
     await page.getByRole("menuitem", { name: "Move up" }).tap();

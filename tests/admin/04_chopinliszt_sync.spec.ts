@@ -25,10 +25,12 @@ import { BASE_URL } from "../ports.mts";
 //   when they reconnect.
 // - If one person deletes an item, it stays deleted. A change to it from the
 //   other person's phone is dropped, and they see a message saying so.
-// - Below the main list are extra lists, collapsed when the page opens. Either
-//   person can create, rename and delete them, and add and tick items on them
-//   as on the main list. Deleting a list asks first, and deletes its items.
-//   An item added offline to a list deleted meanwhile is dropped.
+// - Below the main list are extra lists, collapsed when the page opens, though
+//   one opened earlier in the tab stays open after a reload. Either person can
+//   create, rename and delete them, and add, tick and clear items on them as
+//   on the main list. Deleting a list asks first, and deletes its items. An
+//   item added offline to a list deleted meanwhile is dropped, and the add
+//   dialog says when its list has been deleted on the other device.
 // - Items still to get can be put in a different order, by dragging them or
 //   from the menu a tap on an item's handle opens, and the other phone sees
 //   the new order.
@@ -116,10 +118,40 @@ async function savedItem(id: string | null) {
     ? ((await response.json()) as {
         fields: {
           checked: { booleanValue: boolean };
+          order: { integerValue?: string; doubleValue?: number };
           updatedBy: { stringValue: string };
         };
       })
     : null;
+}
+
+// Sets an item's order straight in the emulator, skipping the rules
+async function setSavedOrder(id: string | null, order: number) {
+  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
+  const project = String(process.env.FIREBASE_PROJECT_ID);
+  const response = await fetch(
+    `http://${host}/v1/projects/${project}/databases/(default)/documents/shoppingItems/${String(id)}?updateMask.fieldPaths=order&currentDocument.exists=true`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer owner",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ fields: { order: { integerValue: order } } }),
+    },
+  );
+  expect(response.ok).toBe(true);
+}
+
+// The order Firestore has saved for each of the given items
+async function savedOrders(page: Page, texts: string[]) {
+  return Promise.all(
+    texts.map(async (text) => {
+      const saved = await savedItem(await item(page, text).getAttribute("id"));
+      const order = saved?.fields.order;
+      return Number(order?.integerValue ?? order?.doubleValue);
+    }),
+  );
 }
 
 function uniqueName(label: string) {
@@ -440,18 +472,34 @@ async function savedValues(collectionName: string, field: string) {
   return documents.map((document) => document.fields[field]?.stringValue);
 }
 
-async function createList(page: Page, name: string) {
+// Creating a list opens the add dialog with the list chosen. Closing it
+// leaves the list open and empty, with focus on its heading.
+async function startList(page: Page, name: string) {
   await page.getByRole("button", { name: "New list" }).click();
   await page.getByRole("textbox", { name: "List name" }).fill(name);
   await page.getByRole("button", { name: "Create list" }).click();
-  // Opened ready to add to
+  const dialog = page.getByRole("dialog", { name: "Add new items" });
   await expect(
-    page.getByRole("button", { name: `Add item(s) to ${name}` }),
+    dialog.getByRole("combobox", { name: "List" }).locator("option:checked"),
+  ).toHaveText(name);
+  await expect(
+    dialog.getByPlaceholder("Add new items, one per line..."),
   ).toBeFocused();
 }
 
+async function createList(page: Page, name: string) {
+  await startList(page, name);
+  await page.keyboard.press("Escape");
+  await expect(listHeading(page, name)).toBeFocused();
+  await expect(listHeading(page, name)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+}
+
 async function addItemsToList(page: Page, list: string, ...texts: string[]) {
-  await page.getByRole("button", { name: `Add item(s) to ${list}` }).click();
+  await page.getByRole("button", { name: "Add new item(s)" }).click();
+  await page.getByRole("combobox", { name: "List" }).selectOption(list);
   await page
     .getByPlaceholder("Add new items, one per line...")
     .fill(texts.join("\n"));
@@ -484,6 +532,7 @@ test("An extra list can be created, filled, renamed and deleted on one device an
 
   await test.step("When Alice creates a list and adds to it, Bob sees it collapsed", async () => {
     await createList(page, garden);
+    await expect(listHeading(bobPage, garden)).toContainText("Empty");
     await addItemsToList(page, garden, seeds, compost);
     await expect(listHeading(bobPage, garden)).toContainText("2 to get");
     await expect(item(bobPage, seeds)).toBeHidden();
@@ -513,7 +562,9 @@ test("An extra list can be created, filled, renamed and deleted on one device an
     await bobPage.getByRole("button", { name: `Options for ${shed}` }).click();
     await bobPage.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = bobPage.getByRole("dialog", { name: `Delete ${shed}?` });
-    await expect(dialog).toContainText("the 2 items on it");
+    await expect(dialog).toContainText(
+      "along with 1 item still to get and 1 completed item",
+    );
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(item(bobPage, compost)).toBeVisible();
 
@@ -567,6 +618,85 @@ test("An item added offline to a list deleted on another device is dropped", asy
   await expect(item(bobPage, boxes)).toBeHidden();
 });
 
+test("An extra list opened earlier stays open after a reload", async ({
+  page,
+}) => {
+  await openList(page, getCredentials());
+  await expandList(page, "Hardware");
+  await page.reload();
+  await expect(listHeading(page, "Hardware")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(item(page, "Light bulbs")).toBeVisible();
+});
+
+test("A new list can be filled straight away, and ticked items cleared", async ({
+  page,
+}) => {
+  const party = uniqueName("Party");
+  const balloons = uniqueName("Balloons");
+  const candles = uniqueName("Candles");
+  await openList(page, getCredentials());
+
+  await test.step("When Alice creates a list, she can fill it straight away", async () => {
+    await startList(page, party);
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${balloons}\n${candles}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+    await expect(listHeading(page, party)).toContainText("2 to get");
+    await expect(listHeading(page, party)).toBeFocused();
+  });
+
+  await test.step("When she ticks both and clears them, the list is empty", async () => {
+    await item(page, balloons).click();
+    await item(page, candles).click();
+    await expect(listHeading(page, party)).toContainText("All done");
+    await page
+      .getByRole("button", { name: `Clear completed from ${party}` })
+      .click();
+    await expect(item(page, balloons)).toBeHidden();
+    await expect(item(page, candles)).toBeHidden();
+    await expect(listHeading(page, party)).toContainText("Empty");
+    await expect(listHeading(page, party)).toBeFocused();
+  });
+});
+
+test("The add dialog says when its list was deleted on another device, and keeps what was typed", async ({
+  page,
+  bobPage,
+}) => {
+  const attic = uniqueName("Attic");
+  const lamp = uniqueName("Lamp");
+  await openBothLists(page, bobPage);
+  await startList(page, attic);
+  const text = page.getByPlaceholder("Add new items, one per line...");
+  await text.fill(lamp);
+
+  await bobPage.getByRole("button", { name: `Options for ${attic}` }).click();
+  await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+  await bobPage.getByRole("button", { name: "Delete list" }).click();
+
+  await expect(
+    page.getByText(
+      "This list was deleted on another device. Choose another list.",
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  await expect(text).toHaveValue(lamp);
+
+  await page.getByRole("combobox", { name: "List" }).selectOption("Food shop");
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  await expect(item(bobPage, lamp)).toBeVisible();
+});
+
 // The given items, in the order the page shows them
 async function shownOrder(page: Page, texts: string[]) {
   const labels = await page
@@ -616,6 +746,9 @@ test("Items can be reordered on one device and the other sees the new order", as
   await openBothLists(page, bobPage);
   await createList(page, aisle);
   await addItemsToList(page, aisle, ...names);
+  // The add dialog gives focus back to its button once it has closed, which
+  // would close a menu opened before then
+  await expect(page.locator("#add-items")).toBeFocused();
   await expandList(bobPage, aisle);
   await expect(item(bobPage, eggs)).toBeVisible();
 
@@ -662,9 +795,74 @@ test("Items can be reordered on one device and the other sees the new order", as
 
   await test.step("Then the order is kept after reloading", async () => {
     await bobPage.reload();
-    await expandList(bobPage, aisle);
+    // Still open, as he opened it earlier in this tab
+    await expect(item(bobPage, bread)).toBeVisible();
     await expect
       .poll(() => shownOrder(bobPage, names))
       .toEqual([bread, eggs, cheese]);
   });
+});
+
+test("An item can be moved between two with no room between them", async ({
+  page,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  const eggs = uniqueName("Eggs");
+  const names = [bread, cheese, eggs];
+  await openList(page, getCredentials());
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, ...names);
+
+  // Many moves between the same two items end with no number left between
+  // them, as when they share one
+  for (const name of [bread, cheese]) {
+    const id = await item(page, name).getAttribute("id");
+    await expect.poll(() => savedItem(id), SYNC).not.toBeNull();
+    await setSavedOrder(id, 1000);
+  }
+  // Loads the list again with the new orders
+  await page.reload();
+  await expect(item(page, eggs)).toBeVisible();
+  // Items sharing an order can be shown either way round
+  const [first, second, last] = await shownOrder(page, names);
+  expect(last).toBe(eggs);
+
+  await page.getByRole("button", { name: `Move ${eggs}` }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect
+    .poll(() => shownOrder(page, names))
+    .toEqual([first, eggs, second]);
+  // All three are renumbered together
+  await expect
+    .poll(() => savedOrders(page, [first, eggs, second]))
+    .toEqual([1000, 1001, 1002]);
+});
+
+test("Focus stays on an item when another is added on the other device", async ({
+  page,
+  bobPage,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread);
+  const handle = page.getByRole("button", { name: `Move ${bread}` });
+  await expect(handle).toBeHidden();
+  // The add dialog gives focus back to its button once it has closed
+  await expect(page.locator("#add-items")).toBeFocused();
+  await item(page, bread).focus();
+
+  await expandList(bobPage, aisle);
+  await addItemsToList(bobPage, aisle, cheese);
+  await expect(handle).toBeVisible();
+  await expect(item(page, bread)).toBeFocused();
+
+  // And when it is the only one left again
+  await item(bobPage, cheese).click();
+  await expect(handle).toBeHidden();
+  await expect(item(page, bread)).toBeFocused();
 });

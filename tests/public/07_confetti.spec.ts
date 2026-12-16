@@ -1,5 +1,6 @@
 import { test, expect, type Route, devices } from "../playwright";
 import {
+  clickConfetti,
   confettiBadge,
   expectClearOfBadge,
   mockConfetti,
@@ -26,7 +27,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
     await page.waitForLoadState("load");
     expect(requests).toEqual([]);
 
-    await page.getByRole("button", { name: "Unleash confetti" }).click();
+    await clickConfetti(page);
     await expect.poll(() => requests.length).toBe(1);
   });
 
@@ -40,7 +41,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
         requested.resolve(route);
       });
       await page.goto("/games");
-      await page.getByRole("button", { name: "Unleash confetti" }).click();
+      await clickConfetti(page);
       const route = await requested.promise;
 
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -87,7 +88,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
           ),
         )
         .toBe(false);
-      await page.getByRole("button", { name: "Unleash confetti" }).click();
+      await clickConfetti(page);
       await expect(page.locator("html")).toHaveAttribute(
         "data-confetti-played",
         "true",
@@ -144,7 +145,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
         return route.abort();
       });
       await page.goto("/games");
-      await page.getByRole("button", { name: "Unleash confetti" }).click();
+      await clickConfetti(page);
       expect(requests).toEqual([]);
     });
 
