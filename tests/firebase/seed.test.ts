@@ -3,7 +3,14 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { assertEmulatorEnvironment } from "./guard";
-import { cocktails, films, shoppingItems, users, whiskies } from "./fixtures";
+import {
+  cocktails,
+  films,
+  shoppingItems,
+  shoppingLists,
+  users,
+  whiskies,
+} from "./fixtures";
 import { resetAndSeed } from "./seed";
 
 function admin() {
@@ -56,7 +63,13 @@ describe("seeding the emulators", () => {
 
   test("loads every fixture collection with known IDs", async () => {
     const { db } = admin();
-    const expected = { whiskies, films, cocktails, shoppingItems };
+    const expected = {
+      whiskies,
+      films,
+      cocktails,
+      shoppingItems,
+      shoppingLists,
+    };
     for (const [name, records] of Object.entries(expected)) {
       const snapshot = await db.collection(name).get();
       expect(snapshot.docs.map((doc) => doc.id).sort()).toEqual(

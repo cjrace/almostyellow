@@ -8,19 +8,24 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Accordion,
   Checkbox,
   Modal,
+  Menu,
+  NativeSelect,
   Button,
   Textarea,
+  TextInput,
   Space,
   Group,
   ActionIcon,
   Text,
+  Title,
   Divider,
   Alert,
   Kbd,
 } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import { IconDots, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import { signInWithCustomToken, signOut } from "firebase/auth";
 import {
@@ -33,6 +38,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   type Unsubscribe,
 } from "firebase/firestore";
 import { firestoreTokenAction } from "@/actions/firestoreTokenAction";
@@ -51,24 +57,65 @@ import {
 // When two devices change the same item, the change that reaches Firestore
 // last wins. A deleted item stays deleted: a change to it from a device that
 // was offline is refused, because updateDoc only updates items that exist.
+//
+// Below the main list are extra lists, each a document in shoppingLists, shown
+// collapsed. Their items carry the list's ID in listId; items without one are
+// on the main list. Deleting a list deletes its items in the same batch, and
+// the Security Rules refuse an item added to a list that no longer exists.
+// Which extra lists are open is kept for the tab's session, as a phone often
+// reloads a tab after switching apps.
 
 export interface Item {
   id: string;
   text: string;
   checked: boolean;
+  // The extra list it is on, or null for the main list
+  listId: string | null;
   // Changed on this device but not yet saved to Firestore
+  pending: boolean;
+}
+
+interface List {
+  id: string;
+  name: string;
   pending: boolean;
 }
 
 interface StoredItem {
   text: string;
   checked: boolean;
+  listId?: string;
+}
+
+interface StoredList {
+  name: string;
 }
 
 const COLLECTION = "shoppingItems";
+const LISTS_COLLECTION = "shoppingLists";
 
 // The Security Rules refuse anything longer
 const MAX_TEXT_LENGTH = 255;
+const MAX_LIST_NAME_LENGTH = 50;
+
+// The main list's name, as its heading and in the add dialog's list picker
+const MAIN_LIST_NAME = "Food shop";
+
+const OPEN_LISTS_KEY = "chopinliszt-open-lists";
+
+// The extra lists open earlier in this tab, or none. Storage can be blocked,
+// and the page is first rendered on the server, where there is none.
+function readOpenLists(): string[] {
+  try {
+    const stored = sessionStorage.getItem(OPEN_LISTS_KEY);
+    const parsed: unknown = stored === null ? [] : JSON.parse(stored);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 // The browser's Firebase sign-in lasts as long as the page, so an open list
 // checks this often that the session it came from is still valid
@@ -80,7 +127,7 @@ const LOAD_OFFLINE =
   "The list needs a connection to open. Reload the page once you have signal.";
 
 const SAVE_FAILED =
-  "A change could not be saved, so the list shows what was saved last. Someone may have deleted the item on another device.";
+  "A change could not be saved, so the list shows what was saved last. Someone may have deleted the item or its list on another device.";
 
 // Online a change usually saves within a moment and a dropped connection often
 // comes straight back, so only say so once it has lasted this long, rather
@@ -152,6 +199,7 @@ function ItemRow({
           }}
           label={item.text}
           size="lg"
+          style={{ overflowWrap: "anywhere" }}
         />
         {item.pending && (
           <ShowAfterDelay>
@@ -163,7 +211,7 @@ function ItemRow({
       </Group>
       <ActionIcon
         aria-label={`Delete ${item.text}`}
-        size="lg"
+        size="xl"
         variant="default"
         onClick={onDelete}
       >
@@ -173,13 +221,97 @@ function ItemRow({
   );
 }
 
+// The items still to get, then the ticked ones under "Completed"
+function ItemList({
+  name,
+  items,
+  onCheck,
+  onDelete,
+  onClearCompleted,
+}: {
+  name: string;
+  items: Item[];
+  onCheck: (item: Item, checked: boolean) => void;
+  onDelete: (item: Item, listItems: Item[]) => void;
+  onClearCompleted: (checkedItems: Item[]) => void;
+}) {
+  const uncheckedItems = items.filter((item) => !item.checked);
+  const checkedItems = items.filter((item) => item.checked);
+  const row = (item: Item) => (
+    <ItemRow
+      key={item.id}
+      item={item}
+      onCheck={(checked) => {
+        onCheck(item, checked);
+      }}
+      onDelete={() => {
+        onDelete(item, items);
+      }}
+    />
+  );
+  return (
+    <>
+      {uncheckedItems.map(row)}
+
+      {checkedItems.length > 0 && (
+        <>
+          <Space h="xl" />
+          <Divider mb="sm" />
+          <Group justify="space-between" mb="xs">
+            <Text size="md">Completed</Text>
+            <Button
+              variant="default"
+              size="xs"
+              aria-label={`Clear completed from ${name}`}
+              onClick={() => {
+                onClearCompleted(checkedItems);
+              }}
+            >
+              Clear completed
+            </Button>
+          </Group>
+          {checkedItems.map(row)}
+        </>
+      )}
+    </>
+  );
+}
+
+// Where focus goes when nothing else in a list fits: the add button for the
+// main list, or an extra list's heading
+function listStart(listId: string | null) {
+  return listId === null ? "#add-items" : `[data-list-heading="${listId}"]`;
+}
+
+function itemCheckbox(itemId: string) {
+  return `#${CSS.escape(itemId)}`;
+}
+
+// Menu.Target sets the button's id itself, so the options button is found
+// by a data attribute instead
+function optionsButton(listId: string) {
+  return `[data-list-options="${listId}"]`;
+}
+
 const ChopinLiszt = ({
   firebaseConfig,
 }: {
   firebaseConfig: FirebaseClientConfig;
 }) => {
   const [modalOpened, { open, close }] = useDisclosure(false);
+  // The list the add dialog adds to, or null for the main list
+  const [addToListId, setAddToListId] = useState<string | null>(null);
+  const [nameModalOpened, nameModal] = useDisclosure(false);
+  // The list being renamed, or null when creating one
+  const [renaming, setRenaming] = useState<List | null>(null);
+  const [listName, setListName] = useState("");
+  const [listNameError, setListNameError] = useState<string | null>(null);
+  const [deleteModalOpened, deleteModal] = useDisclosure(false);
+  const [deleting, setDeleting] = useState<List | null>(null);
+  // Extra lists start collapsed, apart from those open earlier in this tab
+  const [openLists, setOpenLists] = useState<string[]>(readOpenLists);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [lists, setLists] = useState<List[] | null>(null);
   const [uid, setUid] = useState<string | null>(null);
   const [newItemText, setNewItemText] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -194,14 +326,43 @@ const ChopinLiszt = ({
     () => true,
   );
 
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(OPEN_LISTS_KEY, JSON.stringify(openLists));
+    } catch {
+      // Without storage, lists start collapsed after a reload
+    }
+  }, [openLists]);
+
   // Ticking an item moves it between lists and deleting removes it, either of
-  // which drops keyboard focus, so put it back once the list has updated
+  // which drops keyboard focus, so put it back once the list has updated.
+  // Holds a selector, and keeps waiting until the element is there.
   const focusAfterUpdateRef = useRef<string | null>(null);
   useEffect(() => {
     if (focusAfterUpdateRef.current === null) return;
-    document.getElementById(focusAfterUpdateRef.current)?.focus();
+    const target = document.querySelector<HTMLElement>(
+      focusAfterUpdateRef.current,
+    );
+    if (!target) return;
+    target.focus();
     focusAfterUpdateRef.current = null;
-  }, [items]);
+  }, [items, lists]);
+
+  // A selector for where focus goes once the list name or delete dialog has
+  // closed. Those opened from a list's menu would otherwise send it back to a
+  // menu item that has gone. Focus moved before the dialog's focus trap is
+  // released would not stay, so wait for the closing animation and a frame.
+  // The add dialog has its own, as it can open as the list name dialog closes.
+  const focusAfterCloseRef = useRef<string | null>(null);
+  const addFocusAfterCloseRef = useRef<string | null>(null);
+  const focusAfterClose = (ref: { current: string | null }) => {
+    const selector = ref.current;
+    ref.current = null;
+    if (selector === null) return;
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(selector)?.focus();
+    });
+  };
 
   // Signs the browser in to Firebase from the session, then listens to the
   // list until the page closes
@@ -211,6 +372,7 @@ const ChopinLiszt = ({
     const closed = new AbortController();
     const isClosed = () => closed.signal.aborted;
     let stopListening: Unsubscribe | undefined;
+    let stopListeningToLists: Unsubscribe | undefined;
     // A list opened again in the same tab is first shown from what this page
     // last saw, which should not count as losing the connection
     let synced = false;
@@ -236,6 +398,7 @@ const ChopinLiszt = ({
                 id: item.id,
                 text: data.text,
                 checked: data.checked,
+                listId: data.listId ?? null,
                 pending: item.metadata.hasPendingWrites,
               };
             }),
@@ -243,6 +406,23 @@ const ChopinLiszt = ({
         },
         (listenError) => {
           console.error("Error listening to the list:", listenError);
+          setError(LOAD_FAILED);
+        },
+      );
+      stopListeningToLists = onSnapshot(
+        query(collection(db, LISTS_COLLECTION), orderBy("order")),
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          setLists(
+            snapshot.docs.map((list) => ({
+              id: list.id,
+              name: (list.data() as StoredList).name,
+              pending: list.metadata.hasPendingWrites,
+            })),
+          );
+        },
+        (listenError) => {
+          console.error("Error listening to the lists:", listenError);
           setError(LOAD_FAILED);
         },
       );
@@ -254,6 +434,7 @@ const ChopinLiszt = ({
     return () => {
       closed.abort();
       stopListening?.();
+      stopListeningToLists?.();
       void signOut(auth);
     };
   }, [firebaseConfig]);
@@ -272,7 +453,9 @@ const ChopinLiszt = ({
 
   // Changes not yet saved are lost if the page closes, so ask first. Phones
   // do not ask when the app is swiped away.
-  const unsaved = items?.some((item) => item.pending) ?? false;
+  const unsaved =
+    (items?.some((item) => item.pending) ?? false) ||
+    (lists?.some((list) => list.pending) ?? false);
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -289,10 +472,16 @@ const ChopinLiszt = ({
     setError(SAVE_FAILED);
   };
 
+  // The list the add dialog was adding to was deleted on another device
+  const addToListGone =
+    addToListId !== null &&
+    lists !== null &&
+    !lists.some((list) => list.id === addToListId);
+
   // Writes are not awaited: offline, they only settle once the change reaches
   // Firestore, but the list shows them straight away
   const addItems = () => {
-    if (!uid) return;
+    if (!uid || addToListGone) return;
     const texts = newItemText
       .split("\n")
       .map((text) => text.trim())
@@ -310,6 +499,7 @@ const ChopinLiszt = ({
       setDoc(doc(collection(db, COLLECTION)), {
         text,
         checked: false,
+        ...(addToListId === null ? {} : { listId: addToListId }),
         order: now + index,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -325,7 +515,7 @@ const ChopinLiszt = ({
   // stored, so a change that is sent twice cannot undo itself
   const setChecked = (item: Item, checked: boolean) => {
     if (!uid) return;
-    focusAfterUpdateRef.current = item.id;
+    focusAfterUpdateRef.current = itemCheckbox(item.id);
     const db = clientFirestore(firebaseConfig);
     updateDoc(doc(db, COLLECTION, item.id), {
       checked,
@@ -334,17 +524,113 @@ const ChopinLiszt = ({
     }).catch(saveFailed);
   };
 
-  const removeItem = (item: Item) => {
+  const removeItem = (item: Item, listItems: Item[]) => {
     // Move to the next item down, or up at the end of the list
     const shown = [
-      ...(items ?? []).filter((other) => !other.checked),
-      ...(items ?? []).filter((other) => other.checked),
+      ...listItems.filter((other) => !other.checked),
+      ...listItems.filter((other) => other.checked),
     ];
     const index = shown.findIndex((other) => other.id === item.id);
     const next = shown.filter((_, i) => i === index + 1 || i === index - 1);
-    focusAfterUpdateRef.current = next.at(-1)?.id ?? "add-items";
+    const nextItem = next.at(-1);
+    focusAfterUpdateRef.current = nextItem
+      ? itemCheckbox(nextItem.id)
+      : listStart(item.listId);
     const db = clientFirestore(firebaseConfig);
     deleteDoc(doc(db, COLLECTION, item.id)).catch(saveFailed);
+  };
+
+  // Deletes a list's ticked items together
+  const clearCompleted = (checkedItems: Item[]) => {
+    if (checkedItems.length === 0) return;
+    focusAfterUpdateRef.current = listStart(checkedItems[0].listId);
+    const db = clientFirestore(firebaseConfig);
+    const batch = writeBatch(db);
+    for (const item of checkedItems) {
+      batch.delete(doc(db, COLLECTION, item.id));
+    }
+    batch.commit().catch(saveFailed);
+  };
+
+  // Focus goes back to the button that opened it, or for a list just created,
+  // to the list's heading
+  const openAddDialog = (listId: string | null, returnTo = "#add-items") => {
+    setAddToListId(listId);
+    addFocusAfterCloseRef.current = returnTo;
+    open();
+  };
+
+  const openNameDialog = (list: List | null) => {
+    setRenaming(list);
+    focusAfterCloseRef.current = list ? optionsButton(list.id) : "#new-list";
+    setListName(list?.name ?? "");
+    setListNameError(null);
+    nameModal.open();
+  };
+
+  // Creates a list, or renames the one being renamed
+  const saveList = () => {
+    if (!uid) return;
+    const name = listName.trim();
+    if (name === "") {
+      setListNameError("Enter a name for the list.");
+      return;
+    }
+    if (name.length > MAX_LIST_NAME_LENGTH) {
+      setListNameError(
+        `List names must be ${String(MAX_LIST_NAME_LENGTH)} characters or fewer.`,
+      );
+      return;
+    }
+
+    const db = clientFirestore(firebaseConfig);
+    if (renaming) {
+      updateDoc(doc(db, LISTS_COLLECTION, renaming.id), {
+        name,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      }).catch(saveFailed);
+    } else {
+      // Open the new list, and the add dialog ready to fill it
+      const ref = doc(collection(db, LISTS_COLLECTION));
+      setDoc(ref, {
+        name,
+        order: Date.now(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      }).catch(saveFailed);
+      setOpenLists((current) => [...current, ref.id]);
+      focusAfterCloseRef.current = null;
+      nameModal.close();
+      openAddDialog(ref.id, listStart(ref.id));
+      return;
+    }
+    nameModal.close();
+  };
+
+  const confirmDeleteList = (list: List) => {
+    setDeleting(list);
+    focusAfterCloseRef.current = optionsButton(list.id);
+    deleteModal.open();
+  };
+
+  // Deletes the list and its items together. A batch holds at most 500
+  // changes, far more than a list needs.
+  const deleteList = () => {
+    if (!deleting) return;
+    const db = clientFirestore(firebaseConfig);
+    const batch = writeBatch(db);
+    batch.delete(doc(db, LISTS_COLLECTION, deleting.id));
+    for (const item of items ?? []) {
+      if (item.listId === deleting.id) {
+        batch.delete(doc(db, COLLECTION, item.id));
+      }
+    }
+    batch.commit().catch(saveFailed);
+    setOpenLists((current) => current.filter((id) => id !== deleting.id));
+    focusAfterCloseRef.current = "#new-list";
+    deleteModal.close();
   };
 
   const errorAlert =
@@ -362,34 +648,63 @@ const ChopinLiszt = ({
       </Alert>
     );
 
-  if (!items) {
+  if (!items || !lists) {
     return errorAlert ?? <Text>Fetching list...</Text>;
   }
 
-  const uncheckedItems = items.filter((item) => !item.checked);
-  const checkedItems = items.filter((item) => item.checked);
+  // An item whose list has gone is not shown. The rules stop most, but one
+  // added just as the list was deleted on another device can slip through.
+  const itemsOn = (listId: string | null) =>
+    items.filter((item) => item.listId === listId);
+  const deletingItems = deleting ? itemsOn(deleting.id) : [];
+  const deletingToGet = deletingItems.filter((item) => !item.checked).length;
+  const deletingDone = deletingItems.length - deletingToGet;
+  const plural = (count: number) => (count === 1 ? "item" : "items");
+  const deletingParts = [
+    ...(deletingToGet > 0
+      ? [`${String(deletingToGet)} ${plural(deletingToGet)} still to get`]
+      : []),
+    ...(deletingDone > 0
+      ? [`${String(deletingDone)} completed ${plural(deletingDone)}`]
+      : []),
+  ];
 
-  const row = (item: Item) => (
-    <ItemRow
-      key={item.id}
-      item={item}
-      onCheck={(checked) => {
-        setChecked(item, checked);
-      }}
-      onDelete={() => {
-        removeItem(item);
-      }}
-    />
-  );
+  const mainItems = itemsOn(null);
 
   return (
     <>
       <Modal
         opened={modalOpened}
         onClose={close}
+        returnFocus={false}
+        onExitTransitionEnd={() => {
+          focusAfterClose(addFocusAfterCloseRef);
+        }}
         closeButtonProps={{ "aria-label": "Close modal" }}
         title="Add new items"
       >
+        <NativeSelect
+          label="List"
+          mb="md"
+          value={addToListId ?? ""}
+          onChange={(e) => {
+            setAddToListId(e.currentTarget.value || null);
+          }}
+          // Shown while the dialog is open, so say so to screen readers
+          errorProps={{ role: "alert" }}
+          error={
+            addToListGone
+              ? "This list was deleted on another device. Choose another list."
+              : null
+          }
+          data={[
+            { value: "", label: MAIN_LIST_NAME },
+            ...lists.map((list) => ({ value: list.id, label: list.name })),
+            ...(addToListGone
+              ? [{ value: addToListId, label: "Deleted list", disabled: true }]
+              : []),
+          ]}
+        />
         <Textarea
           aria-label="New items, one per line"
           data-autofocus
@@ -428,6 +743,65 @@ const ChopinLiszt = ({
         </Button>
       </Modal>
 
+      <Modal
+        opened={nameModalOpened}
+        onClose={nameModal.close}
+        returnFocus={false}
+        onExitTransitionEnd={() => {
+          focusAfterClose(focusAfterCloseRef);
+        }}
+        closeButtonProps={{ "aria-label": "Close list name dialog" }}
+        title={renaming ? `Rename ${renaming.name}` : "New list"}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveList();
+          }}
+        >
+          <TextInput
+            label="List name"
+            data-autofocus
+            maxLength={MAX_LIST_NAME_LENGTH}
+            enterKeyHint="done"
+            value={listName}
+            onChange={(e) => {
+              setListName(e.target.value);
+            }}
+            error={listNameError}
+          />
+          <Button type="submit" mt="md">
+            {renaming ? "Save name" : "Create list"}
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal
+        opened={deleteModalOpened}
+        onClose={deleteModal.close}
+        returnFocus={false}
+        onExitTransitionEnd={() => {
+          focusAfterClose(focusAfterCloseRef);
+        }}
+        closeButtonProps={{ "aria-label": "Close deletion confirmation" }}
+        title={`Delete ${deleting?.name ?? "list"}?`}
+      >
+        <Text>
+          {deletingParts.length === 0
+            ? "This deletes the list."
+            : `This deletes the list, along with ${deletingParts.join(" and ")}.`}{" "}
+          It cannot be undone.
+        </Text>
+        <Group mt="md">
+          <Button variant="default" onClick={deleteModal.close}>
+            Cancel
+          </Button>
+          <Button color="red" onClick={deleteList}>
+            Delete list
+          </Button>
+        </Group>
+      </Modal>
+
       {errorAlert}
       {(!online || !connected) && (
         <ShowAfterDelay>
@@ -438,22 +812,145 @@ const ChopinLiszt = ({
         </ShowAfterDelay>
       )}
 
-      <Button id="add-items" onClick={open} data-pending={unsaved || undefined}>
+      <Title order={2} size="h3" mb="md">
+        {MAIN_LIST_NAME}
+      </Title>
+      <Button
+        id="add-items"
+        onClick={() => {
+          openAddDialog(null);
+        }}
+        data-pending={unsaved || undefined}
+      >
         Add new item(s)
       </Button>
       <Space h="xl" />
 
-      {uncheckedItems.map(row)}
+      <ItemList
+        name={MAIN_LIST_NAME}
+        items={mainItems}
+        onCheck={setChecked}
+        onDelete={removeItem}
+        onClearCompleted={clearCompleted}
+      />
 
-      {checkedItems.length > 0 && (
-        <>
-          <Space h="xl" />
-          <Divider mb="sm" />
-          <Text size="md" mb="xs">
-            Completed
-          </Text>
-          {checkedItems.map(row)}
-        </>
+      <Divider my="xl" />
+      <Group justify="space-between" mb="md">
+        <Title order={2} size="h3">
+          Other lists
+        </Title>
+        <Button
+          id="new-list"
+          variant="default"
+          leftSection={<IconPlus size={18} />}
+          onClick={() => {
+            openNameDialog(null);
+          }}
+        >
+          New list
+        </Button>
+      </Group>
+
+      {lists.length > 0 && (
+        // Mantine only notices reduced motion after the first render, and in
+        // its default mode that remounts a new list's panel, losing the focus
+        // just given to its add button. Hiding with display: none keeps the
+        // same elements either way.
+        <Accordion
+          keepMountedMode="display-none"
+          multiple
+          order={3}
+          variant="separated"
+          value={openLists}
+          onChange={setOpenLists}
+        >
+          {lists.map((list) => {
+            const listItems = itemsOn(list.id);
+            const toGet = listItems.filter((item) => !item.checked).length;
+            return (
+              <Accordion.Item key={list.id} value={list.id}>
+                <Group wrap="nowrap" gap="xs" pr="sm">
+                  <Accordion.Control
+                    flex={1}
+                    miw={0}
+                    data-list-heading={list.id}
+                  >
+                    <Group gap="xs">
+                      <Text fw={500} style={{ overflowWrap: "anywhere" }}>
+                        {list.name}
+                      </Text>
+                      <Text size="sm" c="dimmed">
+                        {toGet > 0
+                          ? `${String(toGet)} to get`
+                          : listItems.length > 0
+                            ? "All done"
+                            : "Empty"}
+                      </Text>
+                      {list.pending && (
+                        <ShowAfterDelay>
+                          <Text size="xs" c="dimmed">
+                            Not synced yet
+                          </Text>
+                        </ShowAfterDelay>
+                      )}
+                    </Group>
+                  </Accordion.Control>
+                  {/* Kept inside the page's landmarks, with focus on the first
+                      item rather than an unnamed placeholder, which axe flags */}
+                  <Menu
+                    position="bottom-end"
+                    withinPortal={false}
+                    withInitialFocusPlaceholder={false}
+                  >
+                    <Menu.Target>
+                      <ActionIcon
+                        data-list-options={list.id}
+                        aria-label={`Options for ${list.name}`}
+                        size="xl"
+                        variant="default"
+                      >
+                        <IconDots />
+                      </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item
+                        leftSection={<IconPencil size={16} />}
+                        onClick={() => {
+                          openNameDialog(list);
+                        }}
+                      >
+                        Rename
+                      </Menu.Item>
+                      {/* A divider rather than red text, which fails contrast
+                          when focused, keeps Delete apart from Rename */}
+                      <Menu.Divider />
+                      <Menu.Item
+                        leftSection={<IconTrash size={16} />}
+                        onClick={() => {
+                          confirmDeleteList(list);
+                        }}
+                      >
+                        Delete
+                      </Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                </Group>
+                <Accordion.Panel>
+                  {listItems.length === 0 && (
+                    <Text c="dimmed">Nothing on this list yet.</Text>
+                  )}
+                  <ItemList
+                    name={list.name}
+                    items={listItems}
+                    onCheck={setChecked}
+                    onDelete={removeItem}
+                    onClearCompleted={clearCompleted}
+                  />
+                </Accordion.Panel>
+              </Accordion.Item>
+            );
+          })}
+        </Accordion>
       )}
     </>
   );

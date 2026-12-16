@@ -127,6 +127,69 @@ for (const scheme of schemes) {
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
     });
+
+    test("Extra lists and their dialogs pass accessibility checks and return focus", async ({
+      page,
+    }) => {
+      await signIn(page);
+      await page.goto("/admin/chopinliszt");
+
+      await test.step("An open list", async () => {
+        const heading = page.getByRole("button", { name: /^Hardware/ });
+        await heading.focus();
+        await page.keyboard.press("Enter");
+        await expect(heading).toHaveAttribute("aria-expanded", "true");
+        await expect(
+          page.getByRole("checkbox", { name: "Light bulbs" }),
+        ).toBeVisible();
+        await expectNoUnexpectedAxeViolations(page);
+      });
+
+      await test.step("The new list dialog with an error", async () => {
+        const trigger = page.getByRole("button", { name: "New list" });
+        await trigger.click();
+        const dialog = page.getByRole("dialog", { name: "New list" });
+        await expect(
+          dialog.getByRole("textbox", { name: "List name" }),
+        ).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(
+          dialog.getByText("Enter a name for the list."),
+        ).toBeVisible();
+        await expectNoUnexpectedAxeViolations(page);
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+      });
+
+      await test.step("The list's menu and the rename and delete dialogs", async () => {
+        const options = page.getByRole("button", {
+          name: "Options for Hardware",
+        });
+        await options.focus();
+        await page.keyboard.press("Enter");
+        await expect(
+          page.getByRole("menuitem", { name: "Rename" }),
+        ).toBeVisible();
+        await expectNoUnexpectedAxeViolations(page);
+
+        await page.getByRole("menuitem", { name: "Rename" }).click();
+        const rename = page.getByRole("dialog", { name: "Rename Hardware" });
+        await expect(
+          rename.getByRole("textbox", { name: "List name" }),
+        ).toHaveValue("Hardware");
+        await expectNoUnexpectedAxeViolations(page);
+        await page.keyboard.press("Escape");
+        await expect(options).toBeFocused();
+
+        await page.keyboard.press("Enter");
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        const confirm = page.getByRole("dialog", { name: "Delete Hardware?" });
+        await expect(confirm).toContainText("along with 1 item still to get");
+        await expectNoUnexpectedAxeViolations(page);
+        await confirm.getByRole("button", { name: "Cancel" }).click();
+        await expect(options).toBeFocused();
+      });
+    });
   });
 }
 

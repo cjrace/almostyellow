@@ -131,4 +131,27 @@ export const shoppingItems = [
     updatedAt: CREATED,
     updatedBy: users.alice.uid,
   },
+  {
+    id: "item-light-bulbs",
+    text: "Light bulbs",
+    checked: false,
+    listId: "list-hardware",
+    order: 3,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    updatedBy: users.alice.uid,
+  },
+];
+
+// Extra lists shown below the main shopping list. Tests that rename or delete
+// a list make their own, as every test shares these.
+export const shoppingLists = [
+  {
+    id: "list-hardware",
+    name: "Hardware",
+    order: 1,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    updatedBy: users.alice.uid,
+  },
 ];
