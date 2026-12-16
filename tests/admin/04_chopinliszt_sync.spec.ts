@@ -25,6 +25,10 @@ import { BASE_URL } from "../ports.mts";
 //   when they reconnect.
 // - If one person deletes an item, it stays deleted. A change to it from the
 //   other person's phone is dropped, and they see a message saying so.
+// - Below the main list are extra lists, collapsed when the page opens. Either
+//   person can create, rename and delete them, and add and tick items on them
+//   as on the main list. Deleting a list asks first, and deletes its items.
+//   An item added offline to a list deleted meanwhile is dropped.
 //
 // Alice and Bob each have the list open in their own browser, as on two
 // phones. Every test running at the same time shares the one list, so each
@@ -401,4 +405,161 @@ test("When both change the same item, the change saved last wins", async ({
   await expect(item(bobPage, tea)).toBeChecked(SYNC);
   await expect(item(page, tea)).toBeChecked();
   await expect(page.getByText("Not synced yet")).toHaveCount(0);
+});
+
+// The button that opens and closes an extra list. Its name starts with the
+// list's name and goes on to say how many items are left to get.
+function listHeading(page: Page, name: string) {
+  return page.getByRole("button", { name: new RegExp(`^${name}`) });
+}
+
+async function expandList(page: Page, name: string) {
+  await listHeading(page, name).click();
+  await expect(listHeading(page, name)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+}
+
+// The values of one field across a collection, as Firestore has saved them
+async function savedValues(collectionName: string, field: string) {
+  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
+  const project = String(process.env.FIREBASE_PROJECT_ID);
+  const response = await fetch(
+    `http://${host}/v1/projects/${project}/databases/(default)/documents/${collectionName}?pageSize=1000`,
+    { headers: { Authorization: "Bearer owner" } },
+  );
+  const { documents = [] } = (await response.json()) as {
+    documents?: {
+      fields: Record<string, { stringValue?: string } | undefined>;
+    }[];
+  };
+  return documents.map((document) => document.fields[field]?.stringValue);
+}
+
+async function createList(page: Page, name: string) {
+  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("textbox", { name: "List name" }).fill(name);
+  await page.getByRole("button", { name: "Create list" }).click();
+  // Opened ready to add to
+  await expect(
+    page.getByRole("button", { name: `Add item(s) to ${name}` }),
+  ).toBeFocused();
+}
+
+async function addItemsToList(page: Page, list: string, ...texts: string[]) {
+  await page.getByRole("button", { name: `Add item(s) to ${list}` }).click();
+  await page
+    .getByPlaceholder("Add new items, one per line...")
+    .fill(texts.join("\n"));
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  for (const text of texts) await expect(item(page, text)).toBeVisible();
+}
+
+test("Extra lists start collapsed", async ({ page }) => {
+  await openList(page, getCredentials());
+  const hardware = listHeading(page, "Hardware");
+  await expect(hardware).toHaveAttribute("aria-expanded", "false");
+  await expect(hardware).toContainText("1 to get");
+  await expect(item(page, "Light bulbs")).toBeHidden();
+
+  await hardware.click();
+  await expect(item(page, "Light bulbs")).toBeVisible();
+});
+
+test("An extra list can be created, filled, renamed and deleted on one device and the other sees each change", async ({
+  page,
+  bobPage,
+}) => {
+  const garden = uniqueName("Garden");
+  const shed = uniqueName("Shed");
+  const seeds = uniqueName("Seeds");
+  const compost = uniqueName("Compost");
+  await openBothLists(page, bobPage);
+
+  await test.step("When Alice creates a list and adds to it, Bob sees it collapsed", async () => {
+    await createList(page, garden);
+    await addItemsToList(page, garden, seeds, compost);
+    await expect(listHeading(bobPage, garden)).toContainText("2 to get");
+    await expect(item(bobPage, seeds)).toBeHidden();
+  });
+
+  await test.step("When Bob opens it and ticks an item, Alice sees it ticked", async () => {
+    await expandList(bobPage, garden);
+    await item(bobPage, seeds).click();
+    await expect(item(page, seeds)).toBeChecked();
+    await expect(listHeading(page, garden)).toContainText("1 to get");
+    // Items on an extra list stay off the main list
+    await expect(item(page, seeds)).toHaveCount(1);
+  });
+
+  await test.step("When Alice renames it, Bob sees the new name", async () => {
+    await page.getByRole("button", { name: `Options for ${garden}` }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    const name = page.getByRole("textbox", { name: "List name" });
+    await expect(name).toHaveValue(garden);
+    await name.fill(shed);
+    await page.keyboard.press("Enter");
+    await expect(listHeading(bobPage, shed)).toBeVisible();
+    await expect(item(bobPage, compost)).toBeVisible();
+  });
+
+  await test.step("When Bob deletes it, he is asked first, then it goes for both with its items", async () => {
+    await bobPage.getByRole("button", { name: `Options for ${shed}` }).click();
+    await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+    const dialog = bobPage.getByRole("dialog", { name: `Delete ${shed}?` });
+    await expect(dialog).toContainText("the 2 items on it");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(item(bobPage, compost)).toBeVisible();
+
+    await bobPage.getByRole("button", { name: `Options for ${shed}` }).click();
+    await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete list" }).click();
+    await expect(
+      bobPage.getByRole("button", { name: "New list" }),
+    ).toBeFocused();
+    for (const list of [page, bobPage]) {
+      await expect(
+        list.getByRole("button", { name: `Options for ${shed}` }),
+      ).toBeHidden();
+      await expect(item(list, compost)).toBeHidden();
+    }
+    await expect
+      .poll(() => savedValues("shoppingLists", "name"))
+      .not.toContain(shed);
+    const savedItems = await savedValues("shoppingItems", "text");
+    expect(savedItems).not.toContain(seeds);
+    expect(savedItems).not.toContain(compost);
+  });
+});
+
+test("An item added offline to a list deleted on another device is dropped", async ({
+  page,
+  bobPage,
+}) => {
+  const loft = uniqueName("Loft");
+  const boxes = uniqueName("Boxes");
+  await openBothLists(page, bobPage);
+  await createList(page, loft);
+  await expandList(bobPage, loft);
+
+  await goOffline(page);
+  await addItemsToList(page, loft, boxes);
+
+  await bobPage.getByRole("button", { name: `Options for ${loft}` }).click();
+  await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+  await bobPage.getByRole("button", { name: "Delete list" }).click();
+  await expect(
+    bobPage.getByRole("button", { name: `Options for ${loft}` }),
+  ).toBeHidden();
+  await expect
+    .poll(() => savedValues("shoppingLists", "name"))
+    .not.toContain(loft);
+
+  await page.context().setOffline(false);
+  await expect(page.getByText("A change could not be saved")).toBeVisible(SYNC);
+  await expect(item(page, boxes)).toBeHidden();
+  await expect(item(bobPage, boxes)).toBeHidden();
 });
