@@ -91,7 +91,8 @@ import {
 // the Security Rules refuse an item added to a list that no longer exists.
 //
 // Items still to get can be reordered by dragging their handle, or with Move
-// up and Move down in their menu, which needs no dragging. A move only writes
+// up and Move down in the menu that tapping the handle opens, which needs no
+// dragging. A move only writes
 // the moved item, with an order between its new neighbours, unless there is no
 // room between them, when the list's items still to get are renumbered in one
 // batch.
@@ -198,14 +199,12 @@ function ItemRow({
   onCheck,
   onDelete,
   handle,
-  menu,
 }: {
   item: Item;
   onCheck: (checked: boolean) => void;
   onDelete: () => void;
-  // The drag handle and move menu, shown on items that can be reordered
+  // The handle to move the item, shown on items that can be reordered
   handle?: ReactNode;
-  menu?: ReactNode;
 }) {
   return (
     <Group justify="space-between" wrap="nowrap" mb="sm">
@@ -229,29 +228,29 @@ function ItemRow({
           </ShowAfterDelay>
         )}
       </Group>
-      <Group gap="xs" wrap="nowrap">
-        {menu}
-        <ActionIcon
-          aria-label={`Delete ${item.text}`}
-          size="lg"
-          variant="default"
-          onClick={onDelete}
-        >
-          <IconTrash />
-        </ActionIcon>
-      </Group>
+      <ActionIcon
+        aria-label={`Delete ${item.text}`}
+        size="lg"
+        variant="default"
+        onClick={onDelete}
+      >
+        <IconTrash />
+      </ActionIcon>
     </Group>
   );
 }
 
-// Menu.Target gives the button the menu's id, which is how focus finds it
+// Menu.Target gives the handle the menu's id, which is how focus finds it
 // again after a move
 function moveMenuId(item: Item) {
   return `move-${item.id}`;
 }
 
-// An item still to get, with a handle to drag it and a menu to move it
-// without dragging
+// An item still to get, with a handle to drag it. Tapping or clicking the
+// handle without moving it opens a menu to move it up or down instead, for
+// anyone who cannot drag (WCAG 2.5.7). A drag swallows the click it ends
+// with, and picking the item up from the keyboard stops the click, so neither
+// opens the menu.
 function SortableItemRow({
   item,
   index,
@@ -295,35 +294,26 @@ function SortableItemRow({
         item={item}
         {...rowProps}
         handle={
-          // touch-action: none lets a finger on the handle drag rather than
-          // scroll the page
-          <ActionIcon
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={`Drag ${item.text}`}
-            size="lg"
-            variant="subtle"
-            color="gray"
-            style={{ touchAction: "none", cursor: "grab" }}
-          >
-            <IconGripVertical />
-          </ActionIcon>
-        }
-        menu={
           <Menu
             id={moveMenuId(item)}
-            position="bottom-end"
+            position="bottom-start"
             withinPortal={false}
             withInitialFocusPlaceholder={false}
           >
             <Menu.Target>
+              {/* touch-action: none lets a finger on the handle drag rather
+                  than scroll the page */}
               <ActionIcon
+                ref={setActivatorNodeRef}
+                {...attributes}
+                {...listeners}
                 aria-label={`Move ${item.text}`}
                 size="lg"
-                variant="default"
+                variant="subtle"
+                color="gray"
+                style={{ touchAction: "none", cursor: "grab" }}
               >
-                <IconDots />
+                <IconGripVertical />
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
@@ -374,7 +364,7 @@ function dragAnnouncements(items: Item[]): Announcements {
 }
 
 const DRAG_INSTRUCTIONS =
-  "Press space to pick the item up. Use the up and down arrow keys to move it, then space to drop it, or escape to cancel.";
+  "Drag to move the item, or tap for Move up and Move down. With a keyboard, press space to pick it up, the up and down arrow keys to move it, then space to drop it, or escape to cancel.";
 
 // The items still to get, then the ticked ones under "Completed"
 function ItemList({
@@ -391,7 +381,8 @@ function ItemList({
   const uncheckedItems = items.filter((item) => !item.checked);
   const checkedItems = items.filter((item) => item.checked);
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    // A tap moves less than this, so it opens the handle's menu instead
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
@@ -708,7 +699,7 @@ const ChopinLiszt = ({
   };
 
   // Moves an item among the items still to get, as shown. A move from the
-  // menu keeps focus on the item's menu button, ready to move it again, and
+  // menu puts focus back on the item's handle, ready to move it again, and
   // says where it went. Dragging leaves focus on the handle, and dnd-kit says
   // where it went.
   const moveItem = (

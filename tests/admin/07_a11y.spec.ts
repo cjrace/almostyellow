@@ -130,7 +130,7 @@ for (const scheme of schemes) {
 
     // The list is shared with other tests, so this adds and removes items of
     // its own
-    test("An item's move menu and drag handle pass accessibility checks", async ({
+    test("An item's handle and its move menu pass accessibility checks", async ({
       page,
     }) => {
       const first = `Move check ${randomUUID()}`;
@@ -154,10 +154,13 @@ for (const scheme of schemes) {
       await page.keyboard.press("Escape");
       await expect(move).toBeFocused();
 
-      const handle = page.getByRole("button", { name: `Drag ${second}` });
-      await handle.focus();
+      // From the keyboard the handle picks the item up rather than opening
+      // the menu
       await page.keyboard.press("Space");
-      await expect(handle).toHaveAttribute("aria-pressed", "true");
+      await expect(move).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page.getByRole("menuitem", { name: "Move up" }),
+      ).toBeHidden();
       await expectNoUnexpectedAxeViolations(page);
       await page.keyboard.press("Escape");
 
@@ -264,10 +267,10 @@ test(
   },
 );
 
-// Moving an item from its menu keeps focus on that item's menu button, ready
-// to move it again
+// Moving an item from the menu its handle opens puts focus back on that
+// handle, ready to move it again
 test(
-  "Keyboard focus follows an item moved from its menu",
+  "Focus returns to an item's handle after moving it from the menu",
   { tag: "@phone" },
   async ({ page }) => {
     const first = `Move test ${randomUUID()}`;
@@ -283,10 +286,8 @@ test(
       .click();
 
     const move = page.getByRole("button", { name: `Move ${second}` });
-    await move.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitem", { name: "Move up" })).toBeFocused();
-    await page.keyboard.press("Enter");
+    await move.tap();
+    await page.getByRole("menuitem", { name: "Move up" }).tap();
     await expect(move).toBeFocused();
     await expect(
       page.getByRole("status").filter({ hasText: second }),

@@ -30,7 +30,8 @@ import { BASE_URL } from "../ports.mts";
 //   as on the main list. Deleting a list asks first, and deletes its items.
 //   An item added offline to a list deleted meanwhile is dropped.
 // - Items still to get can be put in a different order, by dragging them or
-//   from each item's menu, and the other phone sees the new order.
+//   from the menu a tap on an item's handle opens, and the other phone sees
+//   the new order.
 //
 // Alice and Bob each have the list open in their own browser, as on two
 // phones. Every test running at the same time shares the one list, so each
@@ -582,7 +583,7 @@ async function shownOrder(page: Page, texts: string[]) {
 // the drop alone, and lets go once a screen reader would hear the item is at
 // `position`
 async function drag(page: Page, from: string, onto: string, position: string) {
-  const handle = page.getByRole("button", { name: `Drag ${from}` });
+  const handle = page.getByRole("button", { name: `Move ${from}` });
   const target = item(page, onto);
   // Mouse positions are within the window, so the items must be on screen,
   // and away from its edges, where dnd-kit scrolls the page while dragging
@@ -618,7 +619,7 @@ test("Items can be reordered on one device and the other sees the new order", as
   await expandList(bobPage, aisle);
   await expect(item(bobPage, eggs)).toBeVisible();
 
-  await test.step("When Alice moves an item up from its menu, Bob sees it move", async () => {
+  await test.step("When Alice taps an item's handle and moves it up, Bob sees it move", async () => {
     await page.getByRole("button", { name: `Move ${eggs}` }).click();
     await expect(
       page.getByRole("menuitem", { name: "Move down" }),
@@ -640,7 +641,7 @@ test("Items can be reordered on one device and the other sees the new order", as
   });
 
   await test.step("When Alice moves an item with the keyboard, Bob sees it move", async () => {
-    const handle = page.getByRole("button", { name: `Drag ${bread}` });
+    const handle = page.getByRole("button", { name: `Move ${bread}` });
     // dnd-kit measures the list after each key, so wait for what a screen
     // reader would hear before pressing the next
     const heard = page.getByRole("status").filter({ hasText: bread });
