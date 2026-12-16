@@ -23,8 +23,35 @@ import {
   Divider,
   Alert,
   Kbd,
+  VisuallyHidden,
 } from "@mantine/core";
-import { IconDots, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconDots,
+  IconGripVertical,
+  IconPencil,
+  IconPlus,
+  IconTrash,
+} from "@tabler/icons-react";
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useDisclosure } from "@mantine/hooks";
 import { signInWithCustomToken, signOut } from "firebase/auth";
 import {
@@ -41,6 +68,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { firestoreTokenAction } from "@/actions/firestoreTokenAction";
+import { orderForMove, renumber } from "@/chopinliszt/order";
 import {
   clientAuth,
   clientFirestore,
@@ -61,11 +89,18 @@ import {
 // collapsed. Their items carry the list's ID in listId; items without one are
 // on the main list. Deleting a list deletes its items in the same batch, and
 // the Security Rules refuse an item added to a list that no longer exists.
+//
+// Items still to get can be reordered by dragging their handle, or with Move
+// up and Move down in their menu, which needs no dragging. A move only writes
+// the moved item, with an order between its new neighbours, unless there is no
+// room between them, when the list's items still to get are renumbered in one
+// batch.
 
 export interface Item {
   id: string;
   text: string;
   checked: boolean;
+  order: number;
   // The extra list it is on, or null for the main list
   listId: string | null;
   // Changed on this device but not yet saved to Firestore
@@ -81,6 +116,7 @@ interface List {
 interface StoredItem {
   text: string;
   checked: boolean;
+  order: number;
   listId?: string;
 }
 
@@ -161,14 +197,20 @@ function ItemRow({
   item,
   onCheck,
   onDelete,
+  handle,
+  menu,
 }: {
   item: Item;
   onCheck: (checked: boolean) => void;
   onDelete: () => void;
+  // The drag handle and move menu, shown on items that can be reordered
+  handle?: ReactNode;
+  menu?: ReactNode;
 }) {
   return (
     <Group justify="space-between" wrap="nowrap" mb="sm">
       <Group gap="xs" wrap="nowrap">
+        {handle}
         <Checkbox
           id={item.id}
           checked={item.checked}
@@ -187,30 +229,178 @@ function ItemRow({
           </ShowAfterDelay>
         )}
       </Group>
-      <ActionIcon
-        aria-label={`Delete ${item.text}`}
-        size="lg"
-        variant="default"
-        onClick={onDelete}
-      >
-        <IconTrash />
-      </ActionIcon>
+      <Group gap="xs" wrap="nowrap">
+        {menu}
+        <ActionIcon
+          aria-label={`Delete ${item.text}`}
+          size="lg"
+          variant="default"
+          onClick={onDelete}
+        >
+          <IconTrash />
+        </ActionIcon>
+      </Group>
     </Group>
   );
 }
+
+// Menu.Target gives the button the menu's id, which is how focus finds it
+// again after a move
+function moveMenuId(item: Item) {
+  return `move-${item.id}`;
+}
+
+// An item still to get, with a handle to drag it and a menu to move it
+// without dragging
+function SortableItemRow({
+  item,
+  index,
+  count,
+  onMove,
+  ...rowProps
+}: {
+  item: Item;
+  index: number;
+  count: number;
+  onMove: (to: number) => void;
+  onCheck: (checked: boolean) => void;
+  onDelete: () => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        position: "relative",
+        // Lifted above the rows it passes, which would show through it
+        ...(isDragging && {
+          zIndex: 1,
+          background: "var(--mantine-color-body)",
+          boxShadow: "var(--mantine-shadow-md)",
+          borderRadius: "var(--mantine-radius-md)",
+        }),
+      }}
+    >
+      <ItemRow
+        item={item}
+        {...rowProps}
+        handle={
+          // touch-action: none lets a finger on the handle drag rather than
+          // scroll the page
+          <ActionIcon
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag ${item.text}`}
+            size="lg"
+            variant="subtle"
+            color="gray"
+            style={{ touchAction: "none", cursor: "grab" }}
+          >
+            <IconGripVertical />
+          </ActionIcon>
+        }
+        menu={
+          <Menu
+            id={moveMenuId(item)}
+            position="bottom-end"
+            withinPortal={false}
+            withInitialFocusPlaceholder={false}
+          >
+            <Menu.Target>
+              <ActionIcon
+                aria-label={`Move ${item.text}`}
+                size="lg"
+                variant="default"
+              >
+                <IconDots />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                leftSection={<IconArrowUp size={16} />}
+                disabled={index === 0}
+                onClick={() => {
+                  onMove(index - 1);
+                }}
+              >
+                Move up
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<IconArrowDown size={16} />}
+                disabled={index === count - 1}
+                onClick={() => {
+                  onMove(index + 1);
+                }}
+              >
+                Move down
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        }
+      />
+    </div>
+  );
+}
+
+// What screen readers hear while an item is dragged, by name and position
+function dragAnnouncements(items: Item[]): Announcements {
+  const name = (id: string | number) =>
+    items.find((item) => item.id === id)?.text ?? "the item";
+  const position = (id: string | number) =>
+    `${String(items.findIndex((item) => item.id === id) + 1)} of ${String(items.length)}`;
+  return {
+    onDragStart: ({ active }) =>
+      `Picked up ${name(active.id)}, at ${position(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over ? `${name(active.id)} is at ${position(over.id)}.` : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `Dropped ${name(active.id)} at ${position(over.id)}.`
+        : `Dropped ${name(active.id)}.`,
+    onDragCancel: ({ active }) =>
+      `Cancelled. ${name(active.id)} is back at ${position(active.id)}.`,
+  };
+}
+
+const DRAG_INSTRUCTIONS =
+  "Press space to pick the item up. Use the up and down arrow keys to move it, then space to drop it, or escape to cancel.";
 
 // The items still to get, then the ticked ones under "Completed"
 function ItemList({
   items,
   onCheck,
   onDelete,
+  onMove,
 }: {
   items: Item[];
   onCheck: (item: Item, checked: boolean) => void;
   onDelete: (item: Item, listItems: Item[]) => void;
+  onMove: (item: Item, shown: Item[], to: number, fromMenu: boolean) => void;
 }) {
   const uncheckedItems = items.filter((item) => !item.checked);
   const checkedItems = items.filter((item) => item.checked);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const dropped = ({ active, over }: DragEndEvent) => {
+    const item = uncheckedItems.find((other) => other.id === active.id);
+    const to = uncheckedItems.findIndex((other) => other.id === over?.id);
+    if (item && to !== -1) onMove(item, uncheckedItems, to, false);
+  };
   const row = (item: Item) => (
     <ItemRow
       key={item.id}
@@ -225,7 +415,42 @@ function ItemList({
   );
   return (
     <>
-      {uncheckedItems.map(row)}
+      {uncheckedItems.length < 2 ? (
+        uncheckedItems.map(row)
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={dropped}
+          accessibility={{
+            announcements: dragAnnouncements(uncheckedItems),
+            screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
+          }}
+        >
+          <SortableContext
+            items={uncheckedItems.map((item) => item.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            {uncheckedItems.map((item, index) => (
+              <SortableItemRow
+                key={item.id}
+                item={item}
+                index={index}
+                count={uncheckedItems.length}
+                onMove={(to) => {
+                  onMove(item, uncheckedItems, to, true);
+                }}
+                onCheck={(checked) => {
+                  onCheck(item, checked);
+                }}
+                onDelete={() => {
+                  onDelete(item, items);
+                }}
+              />
+            ))}
+          </SortableContext>
+        </DndContext>
+      )}
 
       {checkedItems.length > 0 && (
         <>
@@ -275,6 +500,8 @@ const ChopinLiszt = ({
   const [newItemText, setNewItemText] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Said by screen readers after a move from an item's menu
+  const [moveStatus, setMoveStatus] = useState("");
   // The phone can report being online on a signal too weak to reach
   // Firestore, so also go by whether the list is showing saved data or only
   // what this page last saw
@@ -346,6 +573,7 @@ const ChopinLiszt = ({
                 id: item.id,
                 text: data.text,
                 checked: data.checked,
+                order: data.order,
                 listId: data.listId ?? null,
                 pending: item.metadata.hasPendingWrites,
               };
@@ -477,6 +705,52 @@ const ChopinLiszt = ({
     focusAfterUpdateRef.current = next.at(-1)?.id ?? addButtonId(item.listId);
     const db = clientFirestore(firebaseConfig);
     deleteDoc(doc(db, COLLECTION, item.id)).catch(saveFailed);
+  };
+
+  // Moves an item among the items still to get, as shown. A move from the
+  // menu keeps focus on the item's menu button, ready to move it again, and
+  // says where it went. Dragging leaves focus on the handle, and dnd-kit says
+  // where it went.
+  const moveItem = (
+    item: Item,
+    shown: Item[],
+    to: number,
+    fromMenu: boolean,
+  ) => {
+    if (!uid) return;
+    const from = shown.findIndex((other) => other.id === item.id);
+    if (from === -1 || from === to || to < 0 || to >= shown.length) return;
+    const db = clientFirestore(firebaseConfig);
+    const order = orderForMove(
+      shown.map((other) => other.order),
+      from,
+      to,
+    );
+    if (order === null) {
+      const moved = arrayMove(shown, from, to);
+      const orders = renumber(moved.map((other) => other.order));
+      const batch = writeBatch(db);
+      moved.forEach((other, index) => {
+        batch.update(doc(db, COLLECTION, other.id), {
+          order: orders[index],
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      });
+      batch.commit().catch(saveFailed);
+    } else {
+      updateDoc(doc(db, COLLECTION, item.id), {
+        order,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      }).catch(saveFailed);
+    }
+    if (fromMenu) {
+      focusAfterUpdateRef.current = moveMenuId(item);
+      setMoveStatus(
+        `Moved ${item.text} to ${String(to + 1)} of ${String(shown.length)}.`,
+      );
+    }
   };
 
   const openAddDialog = (listId: string | null) => {
@@ -683,6 +957,7 @@ const ChopinLiszt = ({
       </Modal>
 
       {errorAlert}
+      <VisuallyHidden role="status">{moveStatus}</VisuallyHidden>
       {(!online || !connected) && (
         <ShowAfterDelay>
           <Alert mb="md">
@@ -703,7 +978,12 @@ const ChopinLiszt = ({
       </Button>
       <Space h="xl" />
 
-      <ItemList items={mainItems} onCheck={setChecked} onDelete={removeItem} />
+      <ItemList
+        items={mainItems}
+        onCheck={setChecked}
+        onDelete={removeItem}
+        onMove={moveItem}
+      />
 
       <Divider my="xl" />
       <Group justify="space-between" mb="md">
@@ -816,6 +1096,7 @@ const ChopinLiszt = ({
                     items={listItems}
                     onCheck={setChecked}
                     onDelete={removeItem}
+                    onMove={moveItem}
                   />
                 </Accordion.Panel>
               </Accordion.Item>

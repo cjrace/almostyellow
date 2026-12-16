@@ -128,6 +128,43 @@ for (const scheme of schemes) {
       await expect(trigger).toBeFocused();
     });
 
+    // The list is shared with other tests, so this adds and removes items of
+    // its own
+    test("An item's move menu and drag handle pass accessibility checks", async ({
+      page,
+    }) => {
+      const first = `Move check ${randomUUID()}`;
+      const second = `Move check ${randomUUID()}`;
+      await signIn(page);
+      await page.goto("/admin/chopinliszt");
+      await page.getByRole("button", { name: "Add new item(s)" }).click();
+      await page
+        .getByPlaceholder("Add new items, one per line...")
+        .fill(`${first}\n${second}`);
+      await page
+        .getByRole("button", { name: "Add item(s) and close modal" })
+        .click();
+
+      const move = page.getByRole("button", { name: `Move ${second}` });
+      await move.click();
+      await expect(
+        page.getByRole("menuitem", { name: "Move up" }),
+      ).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+      await page.keyboard.press("Escape");
+      await expect(move).toBeFocused();
+
+      const handle = page.getByRole("button", { name: `Drag ${second}` });
+      await handle.focus();
+      await page.keyboard.press("Space");
+      await expect(handle).toHaveAttribute("aria-pressed", "true");
+      await expectNoUnexpectedAxeViolations(page);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("button", { name: `Delete ${first}` }).click();
+      await page.getByRole("button", { name: `Delete ${second}` }).click();
+    });
+
     test("Extra lists and their dialogs pass accessibility checks and return focus", async ({
       page,
     }) => {
@@ -223,6 +260,39 @@ test(
     await expect(box).toHaveCount(0);
     await expect(page.locator("main *:focus")).toHaveCount(1);
 
+    await page.getByRole("button", { name: `Delete ${second}` }).click();
+  },
+);
+
+// Moving an item from its menu keeps focus on that item's menu button, ready
+// to move it again
+test(
+  "Keyboard focus follows an item moved from its menu",
+  { tag: "@phone" },
+  async ({ page }) => {
+    const first = `Move test ${randomUUID()}`;
+    const second = `Move test ${randomUUID()}`;
+    await signIn(page);
+    await page.goto("/admin/chopinliszt");
+    await page.getByRole("button", { name: "Add new item(s)" }).click();
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${first}\n${second}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+
+    const move = page.getByRole("button", { name: `Move ${second}` });
+    await move.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Move up" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(move).toBeFocused();
+    await expect(
+      page.getByRole("status").filter({ hasText: second }),
+    ).toContainText("Moved");
+
+    await page.getByRole("button", { name: `Delete ${first}` }).click();
     await page.getByRole("button", { name: `Delete ${second}` }).click();
   },
 );

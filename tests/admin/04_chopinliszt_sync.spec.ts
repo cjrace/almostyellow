@@ -29,6 +29,8 @@ import { BASE_URL } from "../ports.mts";
 //   person can create, rename and delete them, and add and tick items on them
 //   as on the main list. Deleting a list asks first, and deletes its items.
 //   An item added offline to a list deleted meanwhile is dropped.
+// - Items still to get can be put in a different order, by dragging them or
+//   from each item's menu, and the other phone sees the new order.
 //
 // Alice and Bob each have the list open in their own browser, as on two
 // phones. Every test running at the same time shares the one list, so each
@@ -562,4 +564,106 @@ test("An item added offline to a list deleted on another device is dropped", asy
   await expect(page.getByText("A change could not be saved")).toBeVisible(SYNC);
   await expect(item(page, boxes)).toBeHidden();
   await expect(item(bobPage, boxes)).toBeHidden();
+});
+
+// The given items, in the order the page shows them
+async function shownOrder(page: Page, texts: string[]) {
+  const labels = await page
+    .getByRole("checkbox")
+    .evaluateAll((boxes) =>
+      boxes.map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? "",
+      ),
+    );
+  return labels.filter((label) => texts.includes(label));
+}
+
+// Drags with small mouse steps, as dnd-kit follows pointer moves rather than
+// the drop alone, and lets go once a screen reader would hear the item is at
+// `position`
+async function drag(page: Page, from: string, onto: string, position: string) {
+  const handle = page.getByRole("button", { name: `Drag ${from}` });
+  const target = item(page, onto);
+  // Mouse positions are within the window, so the items must be on screen,
+  // and away from its edges, where dnd-kit scrolls the page while dragging
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const start = await handle.boundingBox();
+  const end = await target.boundingBox();
+  if (!start || !end) throw new Error("Nothing to drag");
+  const x = start.x + start.width / 2;
+  await page.mouse.move(x, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, end.y + end.height / 2 + 5, { steps: 10 });
+  await expect(
+    page.getByRole("status").filter({ hasText: `${from} is at` }),
+  ).toHaveText(`${from} is at ${position}.`);
+  await page.mouse.up();
+}
+
+test("Items can be reordered on one device and the other sees the new order", async ({
+  page,
+  bobPage,
+}) => {
+  // A list of its own, so items other tests add cannot get in between
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  const eggs = uniqueName("Eggs");
+  const names = [bread, cheese, eggs];
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, ...names);
+  await expandList(bobPage, aisle);
+  await expect(item(bobPage, eggs)).toBeVisible();
+
+  await test.step("When Alice moves an item up from its menu, Bob sees it move", async () => {
+    await page.getByRole("button", { name: `Move ${eggs}` }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Move down" }),
+    ).toBeDisabled();
+    await page.getByRole("menuitem", { name: "Move up" }).click();
+    await expect
+      .poll(() => shownOrder(bobPage, names))
+      .toEqual([bread, eggs, cheese]);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Moved" }),
+    ).toHaveText(`Moved ${eggs} to 2 of 3.`);
+  });
+
+  await test.step("When Bob drags an item down, Alice sees it move", async () => {
+    await drag(bobPage, bread, cheese, "3 of 3");
+    await expect
+      .poll(() => shownOrder(page, names))
+      .toEqual([eggs, cheese, bread]);
+  });
+
+  await test.step("When Alice moves an item with the keyboard, Bob sees it move", async () => {
+    const handle = page.getByRole("button", { name: `Drag ${bread}` });
+    // dnd-kit measures the list after each key, so wait for what a screen
+    // reader would hear before pressing the next
+    const heard = page.getByRole("status").filter({ hasText: bread });
+    await handle.focus();
+    await page.keyboard.press("Space");
+    await expect(handle).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(heard).toHaveText(`${bread} is at 2 of 3.`);
+    await page.keyboard.press("ArrowUp");
+    await expect(heard).toHaveText(`${bread} is at 1 of 3.`);
+    await page.keyboard.press("Space");
+    await expect(heard).toHaveText(`Dropped ${bread} at 1 of 3.`);
+    await expect
+      .poll(() => shownOrder(bobPage, names))
+      .toEqual([bread, eggs, cheese]);
+    await expect(handle).toBeFocused();
+  });
+
+  await test.step("Then the order is kept after reloading", async () => {
+    await bobPage.reload();
+    await expandList(bobPage, aisle);
+    await expect
+      .poll(() => shownOrder(bobPage, names))
+      .toEqual([bread, eggs, cheese]);
+  });
 });
