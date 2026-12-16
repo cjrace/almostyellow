@@ -12,6 +12,7 @@ import {
   Checkbox,
   Modal,
   Menu,
+  NativeSelect,
   Button,
   Textarea,
   TextInput,
@@ -61,6 +62,8 @@ import {
 // collapsed. Their items carry the list's ID in listId; items without one are
 // on the main list. Deleting a list deletes its items in the same batch, and
 // the Security Rules refuse an item added to a list that no longer exists.
+// Which extra lists are open is kept for the tab's session, as a phone often
+// reloads a tab after switching apps.
 
 export interface Item {
   id: string;
@@ -95,6 +98,25 @@ const LISTS_COLLECTION = "shoppingLists";
 const MAX_TEXT_LENGTH = 255;
 const MAX_LIST_NAME_LENGTH = 50;
 
+// The main list's name, as its heading and in the add dialog's list picker
+const MAIN_LIST_NAME = "Food shop";
+
+const OPEN_LISTS_KEY = "chopinliszt-open-lists";
+
+// The extra lists open earlier in this tab, or none. Storage can be blocked,
+// and the page is first rendered on the server, where there is none.
+function readOpenLists(): string[] {
+  try {
+    const stored = sessionStorage.getItem(OPEN_LISTS_KEY);
+    const parsed: unknown = stored === null ? [] : JSON.parse(stored);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 // The browser's Firebase sign-in lasts as long as the page, so an open list
 // checks this often that the session it came from is still valid
 const SESSION_CHECK_MS = 5 * 60 * 1000;
@@ -105,7 +127,7 @@ const LOAD_OFFLINE =
   "The list needs a connection to open. Reload the page once you have signal.";
 
 const SAVE_FAILED =
-  "A change could not be saved, so the list shows what was saved last. Someone may have deleted the item on another device.";
+  "A change could not be saved, so the list shows what was saved last. Someone may have deleted the item or its list on another device.";
 
 // Online a change usually saves within a moment and a dropped connection often
 // comes straight back, so only say so once it has lasted this long, rather
@@ -189,7 +211,7 @@ function ItemRow({
       </Group>
       <ActionIcon
         aria-label={`Delete ${item.text}`}
-        size="lg"
+        size="xl"
         variant="default"
         onClick={onDelete}
       >
@@ -201,13 +223,17 @@ function ItemRow({
 
 // The items still to get, then the ticked ones under "Completed"
 function ItemList({
+  name,
   items,
   onCheck,
   onDelete,
+  onClearCompleted,
 }: {
+  name: string;
   items: Item[];
   onCheck: (item: Item, checked: boolean) => void;
   onDelete: (item: Item, listItems: Item[]) => void;
+  onClearCompleted: (checkedItems: Item[]) => void;
 }) {
   const uncheckedItems = items.filter((item) => !item.checked);
   const checkedItems = items.filter((item) => item.checked);
@@ -231,9 +257,19 @@ function ItemList({
         <>
           <Space h="xl" />
           <Divider mb="sm" />
-          <Text size="md" mb="xs">
-            Completed
-          </Text>
+          <Group justify="space-between" mb="xs">
+            <Text size="md">Completed</Text>
+            <Button
+              variant="default"
+              size="xs"
+              aria-label={`Clear completed from ${name}`}
+              onClick={() => {
+                onClearCompleted(checkedItems);
+              }}
+            >
+              Clear completed
+            </Button>
+          </Group>
           {checkedItems.map(row)}
         </>
       )}
@@ -267,8 +303,8 @@ const ChopinLiszt = ({
   const [listNameError, setListNameError] = useState<string | null>(null);
   const [deleteModalOpened, deleteModal] = useDisclosure(false);
   const [deleting, setDeleting] = useState<List | null>(null);
-  // Extra lists start collapsed each time the page opens
-  const [openLists, setOpenLists] = useState<string[]>([]);
+  // Extra lists start collapsed, apart from those open earlier in this tab
+  const [openLists, setOpenLists] = useState<string[]>(readOpenLists);
   const [items, setItems] = useState<Item[] | null>(null);
   const [lists, setLists] = useState<List[] | null>(null);
   const [uid, setUid] = useState<string | null>(null);
@@ -284,6 +320,14 @@ const ChopinLiszt = ({
     () => navigator.onLine,
     () => true,
   );
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(OPEN_LISTS_KEY, JSON.stringify(openLists));
+    } catch {
+      // Without storage, lists start collapsed after a reload
+    }
+  }, [openLists]);
 
   // Ticking an item moves it between lists and deleting removes it, either of
   // which drops keyboard focus, so put it back once the list has updated. A
@@ -420,10 +464,16 @@ const ChopinLiszt = ({
     setError(SAVE_FAILED);
   };
 
+  // The list the add dialog was adding to was deleted on another device
+  const addToListGone =
+    addToListId !== null &&
+    lists !== null &&
+    !lists.some((list) => list.id === addToListId);
+
   // Writes are not awaited: offline, they only settle once the change reaches
   // Firestore, but the list shows them straight away
   const addItems = () => {
-    if (!uid) return;
+    if (!uid || addToListGone) return;
     const texts = newItemText
       .split("\n")
       .map((text) => text.trim())
@@ -477,6 +527,18 @@ const ChopinLiszt = ({
     focusAfterUpdateRef.current = next.at(-1)?.id ?? addButtonId(item.listId);
     const db = clientFirestore(firebaseConfig);
     deleteDoc(doc(db, COLLECTION, item.id)).catch(saveFailed);
+  };
+
+  // Deletes a list's ticked items together
+  const clearCompleted = (checkedItems: Item[]) => {
+    if (checkedItems.length === 0) return;
+    focusAfterUpdateRef.current = addButtonId(checkedItems[0].listId);
+    const db = clientFirestore(firebaseConfig);
+    const batch = writeBatch(db);
+    for (const item of checkedItems) {
+      batch.delete(doc(db, COLLECTION, item.id));
+    }
+    batch.commit().catch(saveFailed);
   };
 
   const openAddDialog = (listId: string | null) => {
@@ -578,8 +640,18 @@ const ChopinLiszt = ({
   // added just as the list was deleted on another device can slip through.
   const itemsOn = (listId: string | null) =>
     items.filter((item) => item.listId === listId);
-  const deletingCount = deleting ? itemsOn(deleting.id).length : 0;
-  const addToList = lists.find((list) => list.id === addToListId);
+  const deletingItems = deleting ? itemsOn(deleting.id) : [];
+  const deletingToGet = deletingItems.filter((item) => !item.checked).length;
+  const deletingDone = deletingItems.length - deletingToGet;
+  const plural = (count: number) => (count === 1 ? "item" : "items");
+  const deletingParts = [
+    ...(deletingToGet > 0
+      ? [`${String(deletingToGet)} ${plural(deletingToGet)} still to get`]
+      : []),
+    ...(deletingDone > 0
+      ? [`${String(deletingDone)} completed ${plural(deletingDone)}`]
+      : []),
+  ];
 
   const mainItems = itemsOn(null);
 
@@ -589,8 +661,30 @@ const ChopinLiszt = ({
         opened={modalOpened}
         onClose={close}
         closeButtonProps={{ "aria-label": "Close modal" }}
-        title={addToList ? `Add items to ${addToList.name}` : "Add new items"}
+        title="Add new items"
       >
+        <NativeSelect
+          label="List"
+          mb="md"
+          value={addToListId ?? ""}
+          onChange={(e) => {
+            setAddToListId(e.currentTarget.value || null);
+          }}
+          // Shown while the dialog is open, so say so to screen readers
+          errorProps={{ role: "alert" }}
+          error={
+            addToListGone
+              ? "This list was deleted on another device. Choose another list."
+              : null
+          }
+          data={[
+            { value: "", label: MAIN_LIST_NAME },
+            ...lists.map((list) => ({ value: list.id, label: list.name })),
+            ...(addToListGone
+              ? [{ value: addToListId, label: "Deleted list", disabled: true }]
+              : []),
+          ]}
+        />
         <Textarea
           aria-label="New items, one per line"
           data-autofocus
@@ -646,6 +740,8 @@ const ChopinLiszt = ({
           <TextInput
             label="List name"
             data-autofocus
+            maxLength={MAX_LIST_NAME_LENGTH}
+            enterKeyHint="done"
             value={listName}
             onChange={(e) => {
               setListName(e.target.value);
@@ -667,9 +763,9 @@ const ChopinLiszt = ({
         title={`Delete ${deleting?.name ?? "list"}?`}
       >
         <Text>
-          {deletingCount === 0
+          {deletingParts.length === 0
             ? "This deletes the list."
-            : `This deletes the list and the ${String(deletingCount)} ${deletingCount === 1 ? "item" : "items"} on it.`}{" "}
+            : `This deletes the list, along with ${deletingParts.join(" and ")}.`}{" "}
           It cannot be undone.
         </Text>
         <Group mt="md">
@@ -692,6 +788,9 @@ const ChopinLiszt = ({
         </ShowAfterDelay>
       )}
 
+      <Title order={2} size="h3" mb="md">
+        {MAIN_LIST_NAME}
+      </Title>
       <Button
         id="add-items"
         onClick={() => {
@@ -703,7 +802,13 @@ const ChopinLiszt = ({
       </Button>
       <Space h="xl" />
 
-      <ItemList items={mainItems} onCheck={setChecked} onDelete={removeItem} />
+      <ItemList
+        name={MAIN_LIST_NAME}
+        items={mainItems}
+        onCheck={setChecked}
+        onDelete={removeItem}
+        onClearCompleted={clearCompleted}
+      />
 
       <Divider my="xl" />
       <Group justify="space-between" mb="md">
@@ -740,17 +845,19 @@ const ChopinLiszt = ({
             const toGet = listItems.filter((item) => !item.checked).length;
             return (
               <Accordion.Item key={list.id} value={list.id}>
-                <Group wrap="nowrap" gap={0} pr="sm">
+                <Group wrap="nowrap" gap="xs" pr="sm">
                   <Accordion.Control flex={1} miw={0}>
                     <Group gap="xs">
                       <Text fw={500} style={{ overflowWrap: "anywhere" }}>
                         {list.name}
                       </Text>
-                      {toGet > 0 && (
-                        <Text size="sm" c="dimmed">
-                          {toGet} to get
-                        </Text>
-                      )}
+                      <Text size="sm" c="dimmed">
+                        {toGet > 0
+                          ? `${String(toGet)} to get`
+                          : listItems.length > 0
+                            ? "All done"
+                            : "Empty"}
+                      </Text>
                       {list.pending && (
                         <ShowAfterDelay>
                           <Text size="xs" c="dimmed">
@@ -771,7 +878,7 @@ const ChopinLiszt = ({
                       <ActionIcon
                         data-list-options={list.id}
                         aria-label={`Options for ${list.name}`}
-                        size="lg"
+                        size="xl"
                         variant="default"
                       >
                         <IconDots />
@@ -786,6 +893,9 @@ const ChopinLiszt = ({
                       >
                         Rename
                       </Menu.Item>
+                      {/* A divider rather than red text, which fails contrast
+                          when focused, keeps Delete apart from Rename */}
+                      <Menu.Divider />
                       <Menu.Item
                         leftSection={<IconTrash size={16} />}
                         onClick={() => {
@@ -813,9 +923,11 @@ const ChopinLiszt = ({
                     <Text c="dimmed">Nothing on this list yet.</Text>
                   )}
                   <ItemList
+                    name={list.name}
                     items={listItems}
                     onCheck={setChecked}
                     onDelete={removeItem}
+                    onClearCompleted={clearCompleted}
                   />
                 </Accordion.Panel>
               </Accordion.Item>

@@ -184,7 +184,7 @@ for (const scheme of schemes) {
         await page.keyboard.press("Enter");
         await page.getByRole("menuitem", { name: "Delete" }).click();
         const confirm = page.getByRole("dialog", { name: "Delete Hardware?" });
-        await expect(confirm).toContainText("the 1 item on it");
+        await expect(confirm).toContainText("along with 1 item still to get");
         await expectNoUnexpectedAxeViolations(page);
         await confirm.getByRole("button", { name: "Cancel" }).click();
         await expect(options).toBeFocused();

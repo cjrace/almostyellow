@@ -25,10 +25,12 @@ import { BASE_URL } from "../ports.mts";
 //   when they reconnect.
 // - If one person deletes an item, it stays deleted. A change to it from the
 //   other person's phone is dropped, and they see a message saying so.
-// - Below the main list are extra lists, collapsed when the page opens. Either
-//   person can create, rename and delete them, and add and tick items on them
-//   as on the main list. Deleting a list asks first, and deletes its items.
-//   An item added offline to a list deleted meanwhile is dropped.
+// - Below the main list are extra lists, collapsed when the page opens, though
+//   one opened earlier in the tab stays open after a reload. Either person can
+//   create, rename and delete them, and add, tick and clear items on them as
+//   on the main list. Deleting a list asks first, and deletes its items. An
+//   item added offline to a list deleted meanwhile is dropped, and the add
+//   dialog says when its list has been deleted on the other device.
 //
 // Alice and Bob each have the list open in their own browser, as on two
 // phones. Every test running at the same time shares the one list, so each
@@ -481,6 +483,7 @@ test("An extra list can be created, filled, renamed and deleted on one device an
 
   await test.step("When Alice creates a list and adds to it, Bob sees it collapsed", async () => {
     await createList(page, garden);
+    await expect(listHeading(bobPage, garden)).toContainText("Empty");
     await addItemsToList(page, garden, seeds, compost);
     await expect(listHeading(bobPage, garden)).toContainText("2 to get");
     await expect(item(bobPage, seeds)).toBeHidden();
@@ -510,7 +513,9 @@ test("An extra list can be created, filled, renamed and deleted on one device an
     await bobPage.getByRole("button", { name: `Options for ${shed}` }).click();
     await bobPage.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = bobPage.getByRole("dialog", { name: `Delete ${shed}?` });
-    await expect(dialog).toContainText("the 2 items on it");
+    await expect(dialog).toContainText(
+      "along with 1 item still to get and 1 completed item",
+    );
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(item(bobPage, compost)).toBeVisible();
 
@@ -562,4 +567,88 @@ test("An item added offline to a list deleted on another device is dropped", asy
   await expect(page.getByText("A change could not be saved")).toBeVisible(SYNC);
   await expect(item(page, boxes)).toBeHidden();
   await expect(item(bobPage, boxes)).toBeHidden();
+});
+
+test("An extra list opened earlier stays open after a reload", async ({
+  page,
+}) => {
+  await openList(page, getCredentials());
+  await expandList(page, "Hardware");
+  await page.reload();
+  await expect(listHeading(page, "Hardware")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(item(page, "Light bulbs")).toBeVisible();
+});
+
+test("Items can be added to any list from the add dialog, and ticked ones cleared", async ({
+  page,
+}) => {
+  const party = uniqueName("Party");
+  const balloons = uniqueName("Balloons");
+  const candles = uniqueName("Candles");
+  await openList(page, getCredentials());
+  await createList(page, party);
+
+  await test.step("When Alice picks the list in the main add dialog, the items go on it", async () => {
+    await page.getByRole("button", { name: "Add new item(s)" }).click();
+    await page.getByRole("combobox", { name: "List" }).selectOption(party);
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${balloons}\n${candles}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+    await expect(listHeading(page, party)).toContainText("2 to get");
+  });
+
+  await test.step("When she ticks both and clears them, the list is empty", async () => {
+    await item(page, balloons).click();
+    await item(page, candles).click();
+    await expect(listHeading(page, party)).toContainText("All done");
+    await page
+      .getByRole("button", { name: `Clear completed from ${party}` })
+      .click();
+    await expect(item(page, balloons)).toBeHidden();
+    await expect(item(page, candles)).toBeHidden();
+    await expect(listHeading(page, party)).toContainText("Empty");
+    await expect(
+      page.getByRole("button", { name: `Add item(s) to ${party}` }),
+    ).toBeFocused();
+  });
+});
+
+test("The add dialog says when its list was deleted on another device, and keeps what was typed", async ({
+  page,
+  bobPage,
+}) => {
+  const attic = uniqueName("Attic");
+  const lamp = uniqueName("Lamp");
+  await openBothLists(page, bobPage);
+  await createList(page, attic);
+
+  await page.getByRole("button", { name: `Add item(s) to ${attic}` }).click();
+  const text = page.getByPlaceholder("Add new items, one per line...");
+  await text.fill(lamp);
+
+  await bobPage.getByRole("button", { name: `Options for ${attic}` }).click();
+  await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+  await bobPage.getByRole("button", { name: "Delete list" }).click();
+
+  await expect(
+    page.getByText(
+      "This list was deleted on another device. Choose another list.",
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  await expect(text).toHaveValue(lamp);
+
+  await page.getByRole("combobox", { name: "List" }).selectOption("Food shop");
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  await expect(item(bobPage, lamp)).toBeVisible();
 });
