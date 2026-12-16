@@ -1,6 +1,6 @@
 # Shopping list API
 
-`POST /api/shopping` lets an outside service, such as a ChatGPT Action or an iPhone Shortcut, add items to the Chopin Liszt shopping list. It can only add. Nothing here can read, tick, change or delete an item, and the reply never says what is on the list, so a leaked key can at worst add unwanted items.
+`POST /api/shopping` lets an outside service, such as a ChatGPT Action or an iPhone Shortcut, add items to the main Chopin Liszt shopping list. It can only add, and never touches the extra lists below it. Nothing here can read, tick, change or delete an item, and the reply never says what is on the list, so a leaked key can at worst add unwanted items.
 
 The code is in `src/app/api/shopping/route.ts` and `src/services/shoppingapi.ts`.
 
@@ -15,8 +15,8 @@ Content-Type: application/json
 ```
 
 - 1 to 20 items, each 1 to 255 characters once trimmed, with no line breaks. No other fields are accepted.
-- An item already on the list and not yet ticked is skipped, ignoring case and spacing, as are repeats within a request. A retried request therefore adds nothing twice.
-- New items go to the bottom of the list, unticked, and show on open lists straight away.
+- An item already on the main list and not yet ticked is skipped, ignoring case and spacing, as are repeats within a request. A retried request therefore adds nothing twice.
+- New items go to the bottom of the main list, unticked, and show on open lists straight away.
 
 ## Replies
 

@@ -125,6 +125,24 @@ describe("duplicates", () => {
     expect((await added()).map((item) => item.text)).toEqual(["Tonic water"]);
   });
 
+  test("ignores items on the extra lists", async () => {
+    // As the page writes an item on an extra list
+    await collection().doc("on-extra-list").set({
+      text: "Bread",
+      checked: false,
+      order: 1,
+      listId: "hardware",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      updatedBy: "someone",
+    });
+    await send(["Bread"]);
+    const items = await added();
+    expect(items.map((item) => item.text)).toEqual(["Bread", "Bread"]);
+    // The new one is on the main list
+    expect(items.filter((item) => !("listId" in item))).toHaveLength(1);
+  });
+
   test("skips repeats within a request and when a request is retried", async () => {
     await send(["Bread", "bread", "Jam"]);
     await send(["Bread", "Jam"]);

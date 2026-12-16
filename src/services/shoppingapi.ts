@@ -56,8 +56,9 @@ export function checkApiKey(authorization: string | null): string | null {
 const normalise = (text: string) =>
   text.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-GB");
 
-// Adds items to the bottom of the list, skipping any already on it and not yet
-// ticked, so a retried request does not add things twice. The caller is never
+// Adds items to the bottom of the main list, skipping any already on it and
+// not yet ticked, so a retried request does not add things twice. Items on the
+// extra lists (those with a listId) are ignored, and none are added to them. The caller is never
 // told what was skipped, as that would tell them what is on the list. `now` is
 // only passed by tests, to move between rate limit windows.
 export async function addShoppingItems(
@@ -72,7 +73,7 @@ export async function addShoppingItems(
   await db.runTransaction(async (tx) => {
     const [limit, unticked] = await Promise.all([
       tx.get(limitRef),
-      tx.get(items.where("checked", "==", false).select("text")),
+      tx.get(items.where("checked", "==", false).select("text", "listId")),
     ]);
 
     const minuteStart = limit.get("minuteStart") as number | undefined;
@@ -96,7 +97,9 @@ export async function addShoppingItems(
     });
 
     const seen = new Set(
-      unticked.docs.map((doc) => normalise(String(doc.get("text")))),
+      unticked.docs
+        .filter((doc) => doc.get("listId") === undefined)
+        .map((doc) => normalise(String(doc.get("text")))),
     );
     let index = 0;
     for (const text of texts) {
