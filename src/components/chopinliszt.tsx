@@ -277,9 +277,14 @@ function ItemList({
   );
 }
 
-// The ID of the add button for a list, where focus goes when nothing else fits
-function addButtonId(listId: string | null) {
-  return listId === null ? "add-items" : `add-items-${listId}`;
+// Where focus goes when nothing else in a list fits: the add button for the
+// main list, or an extra list's heading
+function listStart(listId: string | null) {
+  return listId === null ? "#add-items" : `[data-list-heading="${listId}"]`;
+}
+
+function itemCheckbox(itemId: string) {
+  return `#${CSS.escape(itemId)}`;
 }
 
 // Menu.Target sets the button's id itself, so the options button is found
@@ -330,13 +335,14 @@ const ChopinLiszt = ({
   }, [openLists]);
 
   // Ticking an item moves it between lists and deleting removes it, either of
-  // which drops keyboard focus, so put it back once the list has updated. A
-  // new list's add button only appears once Firestore reports the list, so
-  // keep waiting until the element is there.
+  // which drops keyboard focus, so put it back once the list has updated.
+  // Holds a selector, and keeps waiting until the element is there.
   const focusAfterUpdateRef = useRef<string | null>(null);
   useEffect(() => {
     if (focusAfterUpdateRef.current === null) return;
-    const target = document.getElementById(focusAfterUpdateRef.current);
+    const target = document.querySelector<HTMLElement>(
+      focusAfterUpdateRef.current,
+    );
     if (!target) return;
     target.focus();
     focusAfterUpdateRef.current = null;
@@ -346,10 +352,12 @@ const ChopinLiszt = ({
   // closed. Those opened from a list's menu would otherwise send it back to a
   // menu item that has gone. Focus moved before the dialog's focus trap is
   // released would not stay, so wait for the closing animation and a frame.
+  // The add dialog has its own, as it can open as the list name dialog closes.
   const focusAfterCloseRef = useRef<string | null>(null);
-  const focusAfterClose = () => {
-    const selector = focusAfterCloseRef.current;
-    focusAfterCloseRef.current = null;
+  const addFocusAfterCloseRef = useRef<string | null>(null);
+  const focusAfterClose = (ref: { current: string | null }) => {
+    const selector = ref.current;
+    ref.current = null;
     if (selector === null) return;
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(selector)?.focus();
@@ -507,7 +515,7 @@ const ChopinLiszt = ({
   // stored, so a change that is sent twice cannot undo itself
   const setChecked = (item: Item, checked: boolean) => {
     if (!uid) return;
-    focusAfterUpdateRef.current = item.id;
+    focusAfterUpdateRef.current = itemCheckbox(item.id);
     const db = clientFirestore(firebaseConfig);
     updateDoc(doc(db, COLLECTION, item.id), {
       checked,
@@ -524,7 +532,10 @@ const ChopinLiszt = ({
     ];
     const index = shown.findIndex((other) => other.id === item.id);
     const next = shown.filter((_, i) => i === index + 1 || i === index - 1);
-    focusAfterUpdateRef.current = next.at(-1)?.id ?? addButtonId(item.listId);
+    const nextItem = next.at(-1);
+    focusAfterUpdateRef.current = nextItem
+      ? itemCheckbox(nextItem.id)
+      : listStart(item.listId);
     const db = clientFirestore(firebaseConfig);
     deleteDoc(doc(db, COLLECTION, item.id)).catch(saveFailed);
   };
@@ -532,7 +543,7 @@ const ChopinLiszt = ({
   // Deletes a list's ticked items together
   const clearCompleted = (checkedItems: Item[]) => {
     if (checkedItems.length === 0) return;
-    focusAfterUpdateRef.current = addButtonId(checkedItems[0].listId);
+    focusAfterUpdateRef.current = listStart(checkedItems[0].listId);
     const db = clientFirestore(firebaseConfig);
     const batch = writeBatch(db);
     for (const item of checkedItems) {
@@ -541,8 +552,11 @@ const ChopinLiszt = ({
     batch.commit().catch(saveFailed);
   };
 
-  const openAddDialog = (listId: string | null) => {
+  // Focus goes back to the button that opened it, or for a list just created,
+  // to the list's heading
+  const openAddDialog = (listId: string | null, returnTo = "#add-items") => {
     setAddToListId(listId);
+    addFocusAfterCloseRef.current = returnTo;
     open();
   };
 
@@ -577,7 +591,7 @@ const ChopinLiszt = ({
         updatedBy: uid,
       }).catch(saveFailed);
     } else {
-      // Open the new list, ready to add to it
+      // Open the new list, and the add dialog ready to fill it
       const ref = doc(collection(db, LISTS_COLLECTION));
       setDoc(ref, {
         name,
@@ -588,7 +602,9 @@ const ChopinLiszt = ({
       }).catch(saveFailed);
       setOpenLists((current) => [...current, ref.id]);
       focusAfterCloseRef.current = null;
-      focusAfterUpdateRef.current = addButtonId(ref.id);
+      nameModal.close();
+      openAddDialog(ref.id, listStart(ref.id));
+      return;
     }
     nameModal.close();
   };
@@ -660,6 +676,10 @@ const ChopinLiszt = ({
       <Modal
         opened={modalOpened}
         onClose={close}
+        returnFocus={false}
+        onExitTransitionEnd={() => {
+          focusAfterClose(addFocusAfterCloseRef);
+        }}
         closeButtonProps={{ "aria-label": "Close modal" }}
         title="Add new items"
       >
@@ -727,7 +747,9 @@ const ChopinLiszt = ({
         opened={nameModalOpened}
         onClose={nameModal.close}
         returnFocus={false}
-        onExitTransitionEnd={focusAfterClose}
+        onExitTransitionEnd={() => {
+          focusAfterClose(focusAfterCloseRef);
+        }}
         closeButtonProps={{ "aria-label": "Close list name dialog" }}
         title={renaming ? `Rename ${renaming.name}` : "New list"}
       >
@@ -758,7 +780,9 @@ const ChopinLiszt = ({
         opened={deleteModalOpened}
         onClose={deleteModal.close}
         returnFocus={false}
-        onExitTransitionEnd={focusAfterClose}
+        onExitTransitionEnd={() => {
+          focusAfterClose(focusAfterCloseRef);
+        }}
         closeButtonProps={{ "aria-label": "Close deletion confirmation" }}
         title={`Delete ${deleting?.name ?? "list"}?`}
       >
@@ -846,7 +870,11 @@ const ChopinLiszt = ({
             return (
               <Accordion.Item key={list.id} value={list.id}>
                 <Group wrap="nowrap" gap="xs" pr="sm">
-                  <Accordion.Control flex={1} miw={0}>
+                  <Accordion.Control
+                    flex={1}
+                    miw={0}
+                    data-list-heading={list.id}
+                  >
                     <Group gap="xs">
                       <Text fw={500} style={{ overflowWrap: "anywhere" }}>
                         {list.name}
@@ -908,17 +936,6 @@ const ChopinLiszt = ({
                   </Menu>
                 </Group>
                 <Accordion.Panel>
-                  <Button
-                    id={addButtonId(list.id)}
-                    variant="default"
-                    mb="lg"
-                    aria-label={`Add item(s) to ${list.name}`}
-                    onClick={() => {
-                      openAddDialog(list.id);
-                    }}
-                  >
-                    Add item(s)
-                  </Button>
                   {listItems.length === 0 && (
                     <Text c="dimmed">Nothing on this list yet.</Text>
                   )}

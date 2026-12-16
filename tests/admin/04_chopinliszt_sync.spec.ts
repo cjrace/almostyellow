@@ -439,18 +439,34 @@ async function savedValues(collectionName: string, field: string) {
   return documents.map((document) => document.fields[field]?.stringValue);
 }
 
-async function createList(page: Page, name: string) {
+// Creating a list opens the add dialog with the list chosen. Closing it
+// leaves the list open and empty, with focus on its heading.
+async function startList(page: Page, name: string) {
   await page.getByRole("button", { name: "New list" }).click();
   await page.getByRole("textbox", { name: "List name" }).fill(name);
   await page.getByRole("button", { name: "Create list" }).click();
-  // Opened ready to add to
+  const dialog = page.getByRole("dialog", { name: "Add new items" });
   await expect(
-    page.getByRole("button", { name: `Add item(s) to ${name}` }),
+    dialog.getByRole("combobox", { name: "List" }).locator("option:checked"),
+  ).toHaveText(name);
+  await expect(
+    dialog.getByPlaceholder("Add new items, one per line..."),
   ).toBeFocused();
 }
 
+async function createList(page: Page, name: string) {
+  await startList(page, name);
+  await page.keyboard.press("Escape");
+  await expect(listHeading(page, name)).toBeFocused();
+  await expect(listHeading(page, name)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+}
+
 async function addItemsToList(page: Page, list: string, ...texts: string[]) {
-  await page.getByRole("button", { name: `Add item(s) to ${list}` }).click();
+  await page.getByRole("button", { name: "Add new item(s)" }).click();
+  await page.getByRole("combobox", { name: "List" }).selectOption(list);
   await page
     .getByPlaceholder("Add new items, one per line...")
     .fill(texts.join("\n"));
@@ -582,18 +598,16 @@ test("An extra list opened earlier stays open after a reload", async ({
   await expect(item(page, "Light bulbs")).toBeVisible();
 });
 
-test("Items can be added to any list from the add dialog, and ticked ones cleared", async ({
+test("A new list can be filled straight away, and ticked items cleared", async ({
   page,
 }) => {
   const party = uniqueName("Party");
   const balloons = uniqueName("Balloons");
   const candles = uniqueName("Candles");
   await openList(page, getCredentials());
-  await createList(page, party);
 
-  await test.step("When Alice picks the list in the main add dialog, the items go on it", async () => {
-    await page.getByRole("button", { name: "Add new item(s)" }).click();
-    await page.getByRole("combobox", { name: "List" }).selectOption(party);
+  await test.step("When Alice creates a list, she can fill it straight away", async () => {
+    await startList(page, party);
     await page
       .getByPlaceholder("Add new items, one per line...")
       .fill(`${balloons}\n${candles}`);
@@ -601,6 +615,7 @@ test("Items can be added to any list from the add dialog, and ticked ones cleare
       .getByRole("button", { name: "Add item(s) and close modal" })
       .click();
     await expect(listHeading(page, party)).toContainText("2 to get");
+    await expect(listHeading(page, party)).toBeFocused();
   });
 
   await test.step("When she ticks both and clears them, the list is empty", async () => {
@@ -613,9 +628,7 @@ test("Items can be added to any list from the add dialog, and ticked ones cleare
     await expect(item(page, balloons)).toBeHidden();
     await expect(item(page, candles)).toBeHidden();
     await expect(listHeading(page, party)).toContainText("Empty");
-    await expect(
-      page.getByRole("button", { name: `Add item(s) to ${party}` }),
-    ).toBeFocused();
+    await expect(listHeading(page, party)).toBeFocused();
   });
 });
 
@@ -626,9 +639,7 @@ test("The add dialog says when its list was deleted on another device, and keeps
   const attic = uniqueName("Attic");
   const lamp = uniqueName("Lamp");
   await openBothLists(page, bobPage);
-  await createList(page, attic);
-
-  await page.getByRole("button", { name: `Add item(s) to ${attic}` }).click();
+  await startList(page, attic);
   const text = page.getByPlaceholder("Add new items, one per line...");
   await text.fill(lamp);
 
