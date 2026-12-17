@@ -230,7 +230,7 @@ function ItemRow({
 }) {
   return (
     <Group justify="space-between" wrap="nowrap" mb="sm">
-      <Group gap="xs" wrap="nowrap">
+      <Group gap={4} wrap="nowrap">
         {handle}
         <Checkbox
           id={item.id}
@@ -253,7 +253,8 @@ function ItemRow({
       <ActionIcon
         aria-label={`Delete ${item.text}`}
         size="xl"
-        variant="default"
+        variant="subtle"
+        c="dimmed"
         onClick={onDelete}
       >
         <IconTrash />
@@ -343,6 +344,9 @@ function SortableItemRow({
                   size="xl"
                   variant="subtle"
                   color="gray"
+                  // Keeps the full tap area but lines the grip up with the
+                  // page's left edge
+                  ml={-16}
                   style={{ touchAction: "none", cursor: "grab" }}
                 >
                   <IconGripVertical />
