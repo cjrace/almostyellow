@@ -70,9 +70,11 @@ test.describe("A visitor on the word counter", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Tools", exact: true }).click();
+    await page.getByRole("link", { name: /^Tools/ }).click();
     await expect(page).toHaveURL("/tools");
-    await page.getByRole("link", { name: "Open word counter" }).click();
+    await page
+      .getByRole("link", { name: "Word and character counter" })
+      .click();
     await expect(page).toHaveURL("/tools/word-counter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Word and character counter",
@@ -296,8 +298,10 @@ test.describe("A visitor on the word counter", () => {
       await route.fulfill({ contentType: "application/javascript", body: "" });
     });
     await page.goto("/");
-    await page.getByRole("link", { name: "Tools", exact: true }).click();
-    await page.getByRole("link", { name: "Open word counter" }).click();
+    await page.getByRole("link", { name: /^Tools/ }).click();
+    await page
+      .getByRole("link", { name: "Word and character counter" })
+      .click();
     await expect(page).toHaveURL("/tools/word-counter");
     await page.getByLabel("Your text").fill("private-counter-tracker-52a90");
     const checkCallbacks = () =>

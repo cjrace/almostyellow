@@ -1,8 +1,9 @@
-import { Title, Group, Space } from "@mantine/core";
+import { Stack, Title } from "@mantine/core";
 import { Metadata } from "next";
 import Header from "@/components/header";
-import ButtonLink from "@/components/buttonlink";
+import Tile from "@/components/tile";
 import { SignOutButton } from "@/components/SignOutButton";
+import tiles from "@/styles/tiles.module.css";
 import {
   IconShoppingCart,
   IconBeach,
@@ -22,54 +23,45 @@ const crumbitems = [
 export default function Admin() {
   return (
     <>
-      <Header crumbs={crumbitems} />
+      <Header crumbs={crumbitems} title={<Title>Admin</Title>} />
 
       <main id="main-content">
-        <Title ta="center">Admin</Title>
+        <Stack gap="lg">
+          <SignOutButton />
 
-        <Space h="xl" />
-
-        <Group justify="center" gap="xl">
-          <ButtonLink
-            leftSection={<IconShoppingCart />}
-            variant="default"
-            size="xl"
-            href="/admin/chopinliszt"
-          >
-            Chopin Liszt
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconBeach />}
-            variant="default"
-            size="xl"
-            href="/admin/holidays"
-          >
-            Our holidays!
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconGlass />}
-            variant="default"
-            size="xl"
-            href="/admin/whiskyjournal/add"
-          >
-            Add new whisky
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconMovie />}
-            variant="default"
-            size="xl"
-            href="/admin/films/add"
-          >
-            Add new film
-          </ButtonLink>
-        </Group>
-
-        <Space h="lg" />
-
-        <SignOutButton />
+          <div className={tiles.grid}>
+            <Tile
+              href="/admin/chopinliszt"
+              icon={<IconShoppingCart />}
+              title="Chopin Liszt"
+              description="Shared shopping lists"
+              color="yellow"
+              size="big"
+            />
+            <Tile
+              href="/admin/holidays"
+              icon={<IconBeach />}
+              title="Our holidays!"
+              description="Trips and plans"
+              color="blue"
+              size="wide"
+            />
+            <Tile
+              href="/admin/whiskyjournal/add"
+              icon={<IconGlass />}
+              title="Add new whisky"
+              description="Log a tasting"
+              color="orange"
+            />
+            <Tile
+              href="/admin/films/add"
+              icon={<IconMovie />}
+              title="Add new film"
+              description="Add to the list"
+              color="violet"
+            />
+          </div>
+        </Stack>
       </main>
     </>
   );

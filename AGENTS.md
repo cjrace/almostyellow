@@ -113,6 +113,10 @@ Online Uno at `/games/uno` (`src/components/uno.tsx`) shares the buzzer's rooms,
 
 Lay pages out with Mantine (`Stack`, `Group`, `SimpleGrid`, `Grid`). Use a CSS module only for shapes Mantine can't make, such as the square Snakes and Ladders board sized to the window. Write breakpoints as `@mixin larger-than $mantine-breakpoint-sm` or `@mixin smaller-than $mantine-breakpoint-sm`, not fixed widths, so they match Mantine's props. Games that fill exactly one screen wrap the page in `.screen` from `src/styles/cardgame.module.css` and let the game take the height left, using a size container like its `.table`, rather than subtracting fixed heights from `100dvh`.
 
+The homepage and admin page are grids of `Tile` links (`src/components/tile.tsx`, `src/styles/tiles.module.css`): two columns on a phone and four from the small breakpoint, with the big, tall and wide sizes placed so no cell is left empty in either layout. Check both when adding or resizing a tile; `tests/public/00_initial_load.spec.ts` checks the homepage has no gaps. A tile's link is named by its title and description together (WCAG 2.5.3), so tests match the title as the start of the name. Lists of links such as the games and tools pages use a card whose title link is stretched over the whole card (`src/styles/cards.module.css`) with an arrow, not a separate button.
+
+`Header` puts the page's title on one row with the back links and buttons: pass the `<Title>` as its `title` prop rather than putting one in `main`. Its buttons use `.control` in `src/styles/header.module.css`: a grey outline and glow that turn orange on hover and focus. The Sign out button reuses it. A portrait phone still folds the buttons into a menu and gives the title its own row, so a long title can wrap.
+
 `src/styles/global.css` reserves a permanent `2.5rem` bottom gap for the confetti credit, including in dialogs and drawers. Screen-filling games use `--site-frame-bottom` so their controls fit above it; fixed controls use `--confetti-gap`.
 
 ### Tests

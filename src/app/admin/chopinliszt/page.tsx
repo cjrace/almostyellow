@@ -22,11 +22,14 @@ export default async function ChopinLiszt() {
 
   return (
     <>
-      <Header crumbs={crumbitems} nativeBreadcrumbs />
+      <Header
+        crumbs={crumbitems}
+        nativeBreadcrumbs
+        title={<Title>Our Chopin Liszt</Title>}
+      />
 
       <main id="main-content">
         <Container size="lg">
-          <Title mb="xl">Our Chopin Liszt</Title>
           <Checklist firebaseConfig={firebaseClientConfig()} />
         </Container>
       </main>

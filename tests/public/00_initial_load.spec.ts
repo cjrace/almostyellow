@@ -9,37 +9,65 @@ test('The homepage shows the "Almost Yellow" title', async ({ page }) => {
 });
 
 test.describe("A visitor on the homepage", () => {
-  test("sees centred, unclipped button labels in its device viewport", async ({
+  test("sees unclipped tiles that fill the grid without gaps in its device viewport", async ({
     page,
   }) => {
     await page.goto("/");
-    const buttons = page.locator("main .mantine-Button-root");
-    await expect(buttons).toHaveCount(7);
-    for (const button of await buttons.all()) {
-      const bounds = await button.evaluate((element) => {
-        const button = element.getBoundingClientRect();
-        const label = element.querySelector(".mantine-Button-label");
-        if (!label) throw new Error("The button label is missing.");
-        const text = label.getBoundingClientRect();
-        const style = getComputedStyle(label);
-        return {
-          centreOffset: Math.abs(
-            (text.top + text.bottom - button.top - button.bottom) / 2,
-          ),
-          fits:
-            text.left >= button.left &&
-            text.right <= button.right &&
-            text.top >= button.top &&
-            text.bottom <= button.bottom,
-          lineHeight:
-            Number.parseFloat(style.lineHeight) /
-            Number.parseFloat(style.fontSize),
-        };
+    const tiles = page.locator("main a");
+    await expect(tiles).toHaveCount(7);
+
+    for (const tile of await tiles.all()) {
+      const fits = await tile.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return [...element.querySelectorAll("span")].every((span) => {
+          const text = span.getBoundingClientRect();
+          return (
+            text.left >= box.left - 1 &&
+            text.right <= box.right + 1 &&
+            text.top >= box.top - 1 &&
+            text.bottom <= box.bottom + 1
+          );
+        });
       });
-      expect(bounds.centreOffset).toBeLessThan(2);
-      expect(bounds.fits).toBe(true);
-      expect(bounds.lineHeight).toBeGreaterThanOrEqual(1.3);
+      expect(fits).toBe(true);
     }
+
+    // The middle of every grid cell is covered by a tile, so nothing is left
+    // empty (this is by position, as a phone's page is taller than its window)
+    const empty = await page.evaluate(() => {
+      const grid = document.querySelector("main > div");
+      if (!grid) throw new Error("The tile grid is missing.");
+      const box = grid.getBoundingClientRect();
+      const style = getComputedStyle(grid);
+      const tracks = (value: string) =>
+        value.split(" ").map((size) => Number.parseFloat(size));
+      const gap = Number.parseFloat(style.columnGap);
+      const rects = [...grid.querySelectorAll("a")].map((tile) =>
+        tile.getBoundingClientRect(),
+      );
+      let empties = 0;
+      let top = box.top;
+      for (const height of tracks(style.gridTemplateRows)) {
+        let left = box.left;
+        for (const width of tracks(style.gridTemplateColumns)) {
+          const x = left + width / 2;
+          const y = top + height / 2;
+          const covered = rects.some(
+            (rect) =>
+              x >= rect.left &&
+              x <= rect.right &&
+              y >= rect.top &&
+              y <= rect.bottom,
+          );
+          if (!covered) empties++;
+          left += width + gap;
+        }
+        top += height + gap;
+      }
+      return empties;
+    });
+    expect(empty).toBe(0);
+
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

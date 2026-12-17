@@ -23,11 +23,10 @@ export default async function CocktailsPage() {
 
   return (
     <>
-      <Header crumbs={crumbitems} />
+      <Header crumbs={crumbitems} title={<Title>Cocktails</Title>} />
 
       <main id="main-content">
         <Container size="lg">
-          <Title>Cocktails</Title>
           <Cocktails cocktails={cocktails} />
           <BackToTop />
         </Container>

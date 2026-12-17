@@ -17,7 +17,13 @@
   row-gap: 4px;
 }
 
-.withTitle > :first-child {
+.left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.withTitle > .left {
   grid-area: back;
 }
 
@@ -101,5 +107,56 @@
 
   .bar .inlineTools {
     display: none;
+  }
+}
+
+/* The header's buttons: a grey outline and soft corner glow like the homepage
+   tiles, turning orange on hover and keyboard focus. */
+.control {
+  --control-accent: var(--mantine-color-anchor);
+  --control-glow: var(--mantine-color-gray-5);
+  border: 1.5px solid
+    color-mix(
+      in srgb,
+      var(--control-glow) 45%,
+      var(--mantine-color-default-border)
+    );
+  background:
+    radial-gradient(
+      circle at 20% 0%,
+      color-mix(in srgb, var(--control-glow) 22%, transparent),
+      transparent 70%
+    ),
+    var(--mantine-color-default);
+  color: var(--mantine-color-text);
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+
+  @mixin light {
+    --control-glow: var(--mantine-color-gray-7);
+  }
+}
+
+.control:hover,
+.control:focus-visible {
+  border-color: color-mix(
+    in srgb,
+    var(--control-accent) 60%,
+    var(--mantine-color-default-border)
+  );
+  background:
+    radial-gradient(
+      circle at 20% 0%,
+      color-mix(in srgb, var(--control-accent) 28%, transparent),
+      transparent 70%
+    ),
+    var(--mantine-color-default);
+  color: var(--control-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
   }
 }

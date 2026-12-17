@@ -17,11 +17,13 @@ const crumbitems = [
 export default function HolidaysPage() {
   return (
     <>
-      <Header crumbs={crumbitems} />
+      <Header
+        crumbs={crumbitems}
+        title={<Title>Our trips and holidays</Title>}
+      />
 
       <main id="main-content">
         <Container size="xs">
-          <Title>Our trips and holidays</Title>
           <HolidayTimeline />
           <BackToTop />
         </Container>

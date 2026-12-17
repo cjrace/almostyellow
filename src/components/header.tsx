@@ -54,10 +54,6 @@ export default function Header({
   homeOnly = false,
   title,
 }: HeaderProps) {
-  const mainJustify =
-    noCrumbs && !game && !whiskyJournal && !filmList && !tools && !homeOnly
-      ? "flex-end"
-      : "space-between"; // This keeps the icon buttons on the right when there's no crumbs
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", {
     getInitialValueInEffect: true,
@@ -66,107 +62,114 @@ export default function Header({
   return (
     <header>
       <Group
-        justify={mainJustify}
+        justify="space-between"
         className={`${styles.bar} ${title ? styles.withTitle : ""}`}
       >
-        {!noCrumbs && (
-          <Group>
-            <Breadcrumbs>
-              {crumbs?.map((item) =>
-                // Native links let beforeunload protect pending changes.
-                item.href && !nativeBreadcrumbs ? (
-                  <Anchor component={Link} href={item.href} key={item.href}>
-                    {item.title}
-                  </Anchor>
-                ) : (
-                  <Anchor href={item.href} key={item.href}>
-                    {item.title}
-                  </Anchor>
-                ),
-              )}
-            </Breadcrumbs>
-          </Group>
-        )}
+        <div className={styles.left}>
+          {!noCrumbs && (
+            <Group>
+              <Breadcrumbs>
+                {crumbs?.map((item) =>
+                  // Native links let beforeunload protect pending changes.
+                  item.href && !nativeBreadcrumbs ? (
+                    <Anchor component={Link} href={item.href} key={item.href}>
+                      {item.title}
+                    </Anchor>
+                  ) : (
+                    <Anchor href={item.href} key={item.href}>
+                      {item.title}
+                    </Anchor>
+                  ),
+                )}
+              </Breadcrumbs>
+            </Group>
+          )}
 
-        {homeOnly && (
-          <Tooltip label="Back to our homepage" openDelay={250}>
-            <ActionIcon
-              variant="default"
-              component={Link}
-              href="/"
-              size="xl"
-              aria-label="Back to our homepage"
-              style={{ width: 70 }}
-            >
-              <IconChevronLeft />
-              <IconHome />
-            </ActionIcon>
-          </Tooltip>
-        )}
+          {homeOnly && (
+            <Tooltip label="Back to our homepage" openDelay={250}>
+              <ActionIcon
+                variant="default"
+                className={styles.control}
+                component={Link}
+                href="/"
+                size="xl"
+                aria-label="Back to our homepage"
+                style={{ width: 70 }}
+              >
+                <IconChevronLeft />
+                <IconHome />
+              </ActionIcon>
+            </Tooltip>
+          )}
 
-        {game && (
-          <Tooltip label="Back to our games list" openDelay={250}>
-            <ActionIcon
-              variant="default"
-              component={Link}
-              href="/games"
-              size="xl"
-              aria-label="Back to our games list"
-              style={{ width: 70 }}
-            >
-              <IconChevronLeft />
-              <IconDeviceGamepad2 />
-            </ActionIcon>
-          </Tooltip>
-        )}
+          {game && (
+            <Tooltip label="Back to our games list" openDelay={250}>
+              <ActionIcon
+                variant="default"
+                className={styles.control}
+                component={Link}
+                href="/games"
+                size="xl"
+                aria-label="Back to our games list"
+                style={{ width: 70 }}
+              >
+                <IconChevronLeft />
+                <IconDeviceGamepad2 />
+              </ActionIcon>
+            </Tooltip>
+          )}
 
-        {whiskyJournal && (
-          <Tooltip label="Back to Cam's whisky journal" openDelay={250}>
-            <ActionIcon
-              variant="default"
-              component={Link}
-              href="/whiskyjournal"
-              size="xl"
-              aria-label="Back to Cam's whisky journal"
-              style={{ width: 70 }}
-            >
-              <IconChevronLeft />
-              <IconGlass />
-            </ActionIcon>
-          </Tooltip>
-        )}
+          {whiskyJournal && (
+            <Tooltip label="Back to Cam's whisky journal" openDelay={250}>
+              <ActionIcon
+                variant="default"
+                className={styles.control}
+                component={Link}
+                href="/whiskyjournal"
+                size="xl"
+                aria-label="Back to Cam's whisky journal"
+                style={{ width: 70 }}
+              >
+                <IconChevronLeft />
+                <IconGlass />
+              </ActionIcon>
+            </Tooltip>
+          )}
 
-        {filmList && (
-          <Tooltip label="Back to Cam's film list" openDelay={250}>
-            <ActionIcon
-              variant="default"
-              component={Link}
-              href="/films"
-              size="xl"
-              aria-label="Back to Cam's film list"
-              style={{ width: 70 }}
-            >
-              <IconChevronLeft />
-              <IconMovie />
-            </ActionIcon>
-          </Tooltip>
-        )}
+          {filmList && (
+            <Tooltip label="Back to Cam's film list" openDelay={250}>
+              <ActionIcon
+                variant="default"
+                className={styles.control}
+                component={Link}
+                href="/films"
+                size="xl"
+                aria-label="Back to Cam's film list"
+                style={{ width: 70 }}
+              >
+                <IconChevronLeft />
+                <IconMovie />
+              </ActionIcon>
+            </Tooltip>
+          )}
 
-        {tools && (
-          <Tooltip label="Back to our tools list" openDelay={250}>
-            <ActionIcon
-              variant="default"
-              component={Link}
-              href="/tools"
-              size="xl"
-              aria-label="Back to our tools list"
-              style={{ width: 70 }}
-            >
-              <IconChevronLeft />
-              <IconTool />
-            </ActionIcon>
-          </Tooltip>
-        )}
+          {tools && (
+            <Tooltip label="Back to our tools list" openDelay={250}>
+              <ActionIcon
+                variant="default"
+                className={styles.control}
+                component={Link}
+                href="/tools"
+                size="xl"
+                aria-label="Back to our tools list"
+                style={{ width: 70 }}
+              >
+                <IconChevronLeft />
+                <IconTool />
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </div>
 
         {title ? <div className={styles.title}>{title}</div> : null}
 
@@ -178,7 +181,7 @@ export default function Header({
               variant="default"
               size="xl"
               aria-label="Menu"
-              className={styles.menu}
+              className={`${styles.control} ${styles.menu}`}
             >
               <IconMenu2 />
             </ActionIcon>
@@ -228,6 +231,7 @@ export default function Header({
             <ActionIcon
               onClick={playConfetti}
               variant="default"
+              className={styles.control}
               size="xl"
               aria-label="Unleash confetti"
             >
@@ -246,6 +250,7 @@ export default function Header({
                 );
               }}
               variant="default"
+              className={styles.control}
               size="xl"
               aria-label="Toggle color scheme"
             >
@@ -274,6 +279,7 @@ export default function Header({
               aria-label="Open GitHub repository in a new tab"
               target="_blank"
               variant="default"
+              className={styles.control}
               rel="noopener noreferrer"
             >
               {<IconBrandGithub />}

@@ -24,12 +24,11 @@ export default async function FilmsPage() {
 
   return (
     <>
-      <Header crumbs={crumbitems} />
+      <Header crumbs={crumbitems} title={<Title>Cam&apos;s film list</Title>} />
 
       <main id="main-content">
         <Container size="lg">
-          <Group justify="space-between">
-            <Title mb="lg">Cam&apos;s film list</Title>
+          <Group justify="flex-end" mb="lg">
             <ButtonLink
               leftSection={<IconPlus />}
               variant="default"
