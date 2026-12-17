@@ -9,10 +9,12 @@ import { adminDb } from "@/firebase/admin";
 // from the list is ever sent back. Keep it that way.
 
 const COLLECTION = "shoppingItems";
+const LISTS = "shoppingLists";
 
 // The Security Rules and the page refuse anything longer
 export const MAX_TEXT_LENGTH = 255;
 export const MAX_ITEMS_PER_REQUEST = 20;
+export const MAX_LIST_NAME_LENGTH = 50;
 
 // For each key
 const REQUESTS_PER_MINUTE = 10;
@@ -56,14 +58,18 @@ export function checkApiKey(authorization: string | null): string | null {
 const normalise = (text: string) =>
   text.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-GB");
 
-// Adds items to the bottom of the main list, skipping any already on it and
-// not yet ticked, so a retried request does not add things twice. Items on the
-// extra lists (those with a listId) are ignored, and none are added to them. The caller is never
-// told what was skipped, as that would tell them what is on the list. `now` is
-// only passed by tests, to move between rate limit windows.
+// Adds items to the bottom of a list, skipping any already on it and not yet
+// ticked, so a retried request does not add things twice. The list is the
+// extra list with the given name, ignoring case and spacing. With no name, or
+// a name that matches nothing, it is the main list, and the caller is never
+// told which, as that would tell them what lists exist. Items on other lists
+// are ignored. The caller is also never told what was skipped, as that would
+// tell them what is on the list. `now` is only passed by tests, to move
+// between rate limit windows.
 export async function addShoppingItems(
   label: string,
   texts: string[],
+  listName: string | null = null,
   now = Date.now(),
 ) {
   const db = adminDb();
@@ -71,9 +77,12 @@ export async function addShoppingItems(
   const limitRef = db.doc(`apiLimits/shopping-${label}`);
 
   await db.runTransaction(async (tx) => {
-    const [limit, unticked] = await Promise.all([
+    const [limit, unticked, lists] = await Promise.all([
       tx.get(limitRef),
       tx.get(items.where("checked", "==", false).select("text", "listId")),
+      listName === null
+        ? null
+        : tx.get(db.collection(LISTS).orderBy("order").select("name")),
     ]);
 
     const minuteStart = limit.get("minuteStart") as number | undefined;
@@ -96,9 +105,16 @@ export async function addShoppingItems(
       items: itemsToday + texts.length,
     });
 
+    // Read inside the transaction, so a list deleted a moment ago is not
+    // used. If two lists share a name, the first in the page's order wins.
+    const wanted = listName === null ? null : normalise(listName);
+    const listId =
+      lists?.docs.find((doc) => normalise(String(doc.get("name"))) === wanted)
+        ?.id ?? null;
+
     const seen = new Set(
       unticked.docs
-        .filter((doc) => doc.get("listId") === undefined)
+        .filter((doc) => (doc.get("listId") ?? null) === listId)
         .map((doc) => normalise(String(doc.get("text")))),
     );
     let index = 0;
@@ -115,6 +131,7 @@ export async function addShoppingItems(
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         updatedBy: `api:${label}`,
+        ...(listId !== null && { listId }),
       });
       index++;
     }

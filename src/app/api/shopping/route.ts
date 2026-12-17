@@ -4,6 +4,7 @@ import {
   addShoppingItems,
   checkApiKey,
   MAX_ITEMS_PER_REQUEST,
+  MAX_LIST_NAME_LENGTH,
   MAX_TEXT_LENGTH,
   ShoppingApiError,
 } from "@/services/shoppingapi";
@@ -28,6 +29,15 @@ const bodySchema = z
       )
       .min(1)
       .max(MAX_ITEMS_PER_REQUEST),
+    // The name of an extra list. One that does not exist means the main list.
+    list: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_LIST_NAME_LENGTH)
+      // eslint-disable-next-line no-control-regex
+      .refine((text) => !/[\u0000-\u001f\u007f]/.test(text))
+      .optional(),
   })
   .strict();
 
@@ -35,7 +45,7 @@ const MESSAGES = {
   forbidden: "This endpoint is not for browsers.",
   too_large: "The request is too large.",
   unauthorised: "A valid key is needed.",
-  invalid: `Send {"items": [...]} with 1 to ${String(MAX_ITEMS_PER_REQUEST)} items of up to ${String(MAX_TEXT_LENGTH)} characters.`,
+  invalid: `Send {"items": [...]} with 1 to ${String(MAX_ITEMS_PER_REQUEST)} items of up to ${String(MAX_TEXT_LENGTH)} characters, and optionally "list" with a name of up to ${String(MAX_LIST_NAME_LENGTH)}.`,
   rate_limited: "Too many items have been added. Try again later.",
   unavailable: "The items could not be added. Try again.",
 };
@@ -67,14 +77,17 @@ export async function POST(request: NextRequest) {
   const body = await request.text();
   if (Buffer.byteLength(body) > MAX_BODY_BYTES) return reply(413, "too_large");
   let items: string[];
+  let list: string | null;
   try {
-    items = bodySchema.parse(JSON.parse(body)).items;
+    const parsed = bodySchema.parse(JSON.parse(body));
+    items = parsed.items;
+    list = parsed.list ?? null;
   } catch {
     return reply(400, "invalid");
   }
 
   try {
-    await addShoppingItems(label, items);
+    await addShoppingItems(label, items, list);
   } catch (error) {
     if (error instanceof ShoppingApiError) return reply(429, "rate_limited");
     console.error("Could not add shopping items", error);

@@ -1,6 +1,6 @@
 # Shopping list API
 
-`POST /api/shopping` lets an outside service, such as a ChatGPT Action or an iPhone Shortcut, add items to the main Chopin Liszt shopping list. It can only add, and never touches the extra lists below it. Nothing here can read, tick, change or delete an item, and the reply never says what is on the list, so a leaked key can at worst add unwanted items.
+`POST /api/shopping` lets an outside service, such as a ChatGPT Action or an iPhone Shortcut, add items to the Chopin Liszt shopping list, either the main list or an extra list below it that it is told the name of. It can only add. Nothing here can read, tick, change or delete an item, and the reply never says what is on the list, so a leaked key can at worst add unwanted items.
 
 The code is in `src/app/api/shopping/route.ts` and `src/services/shoppingapi.ts`.
 
@@ -11,12 +11,14 @@ POST /api/shopping
 Authorization: Bearer <key>
 Content-Type: application/json
 
-{ "items": ["Milk", "Eggs"] }
+{ "items": ["Milk", "Eggs"], "list": "Hardware" }
 ```
 
-- 1 to 20 items, each 1 to 255 characters once trimmed, with no line breaks. No other fields are accepted.
-- An item already on the main list and not yet ticked is skipped, ignoring case and spacing, as are repeats within a request. A retried request therefore adds nothing twice.
-- New items go to the bottom of the main list, unticked, and show on open lists straight away.
+- 1 to 20 items, each 1 to 255 characters once trimmed, with no line breaks.
+- `list` is optional: the name of an extra list, up to 50 characters, ignoring case and spacing. With no name, or a name that matches no list, the items go on the main list, and the reply is the same either way, so a key can't be used to find out which lists exist. If two lists share a name, the first in the page's order is used.
+- No other fields are accepted.
+- An item already on the list it is going to and not yet ticked is skipped, ignoring case and spacing, as are repeats within a request. A retried request therefore adds nothing twice.
+- New items go to the bottom of the list, unticked, and show on open lists straight away.
 
 ## Replies
 
@@ -55,7 +57,7 @@ Keep the key in a password manager; it is only shown once. Add `<label>:<hash>` 
 1. Create a custom GPT and keep it private (Only me). Anyone who can use the GPT can add to the list.
 2. Under Actions, create a new action and paste in the schema below, with `<site>` filled in.
 3. Set Authentication to API Key, type Bearer, and paste in the key.
-4. Add instructions such as: "When I ask to add things to the shopping list, call addItems with one short item per entry. You cannot see the list, so don't say whether something was already on it."
+4. Add instructions such as: "When I ask to add things to the shopping list, call addItems with one short item per entry. If I name a list, such as Hardware, pass its name as list, spelt as I said it. You cannot see the lists, so don't say whether a list exists or whether something was already on it."
 
 ```yaml
 openapi: 3.1.0
@@ -86,6 +88,10 @@ paths:
                     type: string
                     minLength: 1
                     maxLength: 255
+                list:
+                  type: string
+                  maxLength: 50
+                  description: The name of an extra list. Leave out for the main list.
       responses:
         "200":
           description: The items were accepted

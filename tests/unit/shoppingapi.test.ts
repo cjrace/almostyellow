@@ -12,7 +12,10 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/firebase/admin", () => ({
   adminDb: () => ({
     runTransaction,
-    collection: () => ({ where: () => ({ select: () => ({}) }) }),
+    collection: () => ({
+      where: () => ({ select: () => ({}) }),
+      orderBy: () => ({ select: () => ({}) }),
+    }),
     doc: () => ({}),
   }),
 }));
@@ -153,6 +156,24 @@ describe("refuses without touching Firestore", () => {
     );
     expect(response.status).toBe(413);
     expect(runTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("the list name", () => {
+  test.each([
+    ["a name", "Hardware", 200],
+    ["a name with spaces around it", "  Hardware  ", 200],
+    ["no name", undefined, 200],
+    ["an empty name", "  ", 400],
+    ["a name over 50 characters", "x".repeat(51), 400],
+    ["a name with a line break", "Hard\nware", 400],
+    ["a name that is not text", 5, 400],
+  ])("%s gives %i", async (_, list, status) => {
+    const response = await send({
+      body: JSON.stringify({ items: ["Milk"], list }),
+    });
+    expect(response.status).toBe(status);
+    expect(runTransaction).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
   });
 });
 
