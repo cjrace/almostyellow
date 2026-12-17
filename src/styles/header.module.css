@@ -4,17 +4,15 @@
   margin-bottom: 20px;
 }
 
-/* Game pages put their h1 in the header, centred. On a narrow screen it gets
-   a row of its own under the buttons. Wider screens, and phones held sideways
-   whatever their width, share one row */
+/* A page's h1 shares one row with its back links and buttons at every width.
+   The two sides are equal where there is room, which centres the title; a long
+   title wraps within its own column rather than taking a row of its own */
 .bar.withTitle {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "back tools"
-    "title title";
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  grid-template-areas: "back title tools";
   align-items: center;
-  row-gap: 4px;
+  column-gap: var(--mantine-spacing-xs);
 }
 
 .left {
@@ -44,14 +42,13 @@
 }
 
 .title :global(.mantine-Title-root[data-order]) {
-  --title-fz: var(--mantine-h2-font-size) !important;
+  --title-fz: var(--mantine-h3-font-size) !important;
   --title-lh: 1.2 !important;
 }
 
-@media (min-width: 40em), (orientation: landscape) and (max-height: 500px) {
-  .bar.withTitle {
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: "back title tools";
+@media (min-width: 40em) {
+  .title :global(.mantine-Title-root[data-order]) {
+    --title-fz: var(--mantine-h2-font-size) !important;
   }
 }
 
@@ -106,6 +103,13 @@
   }
 
   .bar .inlineTools {
+    display: none;
+  }
+
+  /* The last breadcrumb names the page, which the title beside it already
+     does, so leave it and its separator out to give the title room */
+  .withTitle .left :global(.mantine-Breadcrumbs-breadcrumb:last-child),
+  .withTitle .left :global(.mantine-Breadcrumbs-separator:nth-last-child(2)) {
     display: none;
   }
 }
