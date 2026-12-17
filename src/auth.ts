@@ -107,6 +107,10 @@ export function firebaseClientConfig(): FirebaseClientConfig {
       process.env.FIREBASE_AUTH_DOMAIN ?? `${projectId}.firebaseapp.com`,
     projectId,
     authEmulatorHost,
-    firestoreEmulatorHost: process.env.FIRESTORE_EMULATOR_HOST,
+    // The tests can put a proxy between the browser and the emulator
+    firestoreEmulatorHost:
+      process.env.FIRESTORE_EMULATOR_HOST &&
+      (process.env.FIRESTORE_EMULATOR_BROWSER_HOST ??
+        process.env.FIRESTORE_EMULATOR_HOST),
   };
 }

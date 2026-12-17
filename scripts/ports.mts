@@ -36,6 +36,7 @@ export async function freePort(start: number) {
 const names: Record<keyof Ports, string> = {
   app: "the app",
   firestore: "the Firestore emulator",
+  firestoreProxy: "the Firestore emulator's proxy",
   auth: "the Auth emulator",
   hub: "the emulator hub",
   logging: "the emulator log",

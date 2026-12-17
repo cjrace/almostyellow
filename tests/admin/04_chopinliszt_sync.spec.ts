@@ -7,7 +7,7 @@ import {
 } from "../playwright";
 import { getCredentials, getSecondCredentials } from "./helpers";
 import { users } from "../firebase/fixtures";
-import { BASE_URL } from "../ports.mts";
+import { BASE_URL, FIRESTORE_BROWSER_HOST } from "../ports.mts";
 
 // How the list behaves for the people using it, each tested below:
 //
@@ -282,7 +282,7 @@ test.describe("Someone leaving Chopin Liszt", () => {
     }) => {
       const rice = uniqueName("Rice");
       const firestoreRequest = (url: URL) =>
-        url.host === process.env.FIRESTORE_EMULATOR_HOST;
+        url.host === FIRESTORE_BROWSER_HOST;
 
       await test.step("Given an unsent change while the rest of the site is reachable", async () => {
         await openBothLists(page, bobPage);
@@ -653,6 +653,8 @@ test("A new list can be filled straight away, and ticked items cleared", async (
 
   await test.step("When she ticks both and clears them, the list is empty", async () => {
     await item(page, balloons).click();
+    // Ticking moves the other item up, so wait or the next click can miss
+    await expect(listHeading(page, party)).toContainText("1 to get");
     await item(page, candles).click();
     await expect(listHeading(page, party)).toContainText("All done");
     await page
