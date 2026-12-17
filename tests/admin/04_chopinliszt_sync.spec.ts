@@ -709,57 +709,65 @@ async function shownOrder(page: Page, texts: string[]) {
   return labels.filter((label) => texts.includes(label));
 }
 
-// How far down the screen each of the given items is, counting where a drag
-// or an animation has moved it to
-async function itemTops(page: Page, texts: string[]) {
-  return page
-    .getByRole("checkbox")
-    .evaluateAll(
-      (boxes, names) =>
-        names.map(
-          (name) =>
-            boxes
-              .find(
-                (box) =>
-                  (box as HTMLInputElement).labels?.[0]?.textContent === name,
-              )
-              ?.getBoundingClientRect().top ?? NaN,
-        ),
-      texts,
-    );
+// How far below the list's heading each of the given items is, counting where
+// a drag or an animation has moved it to. Measured from the heading, as other
+// tests add and remove items and lists above it at the same time.
+async function itemTops(page: Page, list: string, texts: string[]) {
+  return page.getByRole("checkbox").evaluateAll(
+    (boxes, { list, names }) => {
+      const heading = [
+        ...document.querySelectorAll("[data-list-heading]"),
+      ].find((element) => element.textContent.includes(list));
+      const from = heading?.getBoundingClientRect().top ?? NaN;
+      return names.map((name) => {
+        const box = boxes.find(
+          (box) => (box as HTMLInputElement).labels?.[0]?.textContent === name,
+        );
+        return (box?.getBoundingClientRect().top ?? NaN) - from;
+      });
+    },
+    { list, names: texts },
+  );
 }
 
 // Watches the given items on every frame from now on, and returns a function
 // giving the furthest any of them has been from where it is now, in pixels
-async function watchForMovement(page: Page, texts: string[]) {
-  await page.evaluate((names) => {
-    const tops = () => {
-      const boxes = [
-        ...document.querySelectorAll<HTMLInputElement>(
-          'input[type="checkbox"]',
-        ),
-      ];
-      return names.map(
-        (name) =>
-          boxes
-            .find((box) => box.labels?.[0]?.textContent === name)
-            ?.getBoundingClientRect().top ?? NaN,
-      );
-    };
-    const start = tops();
-    const watched = { furthest: 0 };
-    const everyFrame = () => {
-      tops().forEach((top, index) => {
-        watched.furthest = Math.max(
-          watched.furthest,
-          Math.abs(top - start[index]),
-        );
-      });
+async function watchForMovement(page: Page, list: string, texts: string[]) {
+  await page.evaluate(
+    ({ list, names }) => {
+      const tops = () => {
+        const heading = [
+          ...document.querySelectorAll("[data-list-heading]"),
+        ].find((element) => element.textContent.includes(list));
+        const from = heading?.getBoundingClientRect().top ?? NaN;
+        const boxes = [
+          ...document.querySelectorAll<HTMLInputElement>(
+            'input[type="checkbox"]',
+          ),
+        ];
+        return names.map((name) => {
+          const box = boxes.find(
+            (box) => box.labels?.[0]?.textContent === name,
+          );
+          return (box?.getBoundingClientRect().top ?? NaN) - from;
+        });
+      };
+      const start = tops();
+      const watched = { furthest: 0 };
+      const everyFrame = () => {
+        tops().forEach((top, index) => {
+          watched.furthest = Math.max(
+            watched.furthest,
+            Math.abs(top - start[index]),
+          );
+        });
+        requestAnimationFrame(everyFrame);
+      };
       requestAnimationFrame(everyFrame);
-    };
-    requestAnimationFrame(everyFrame);
-    Object.assign(window, { watched });
-  }, texts);
+      Object.assign(window, { watched });
+    },
+    { list, names: texts },
+  );
   return () =>
     page.evaluate(
       () =>
@@ -771,9 +779,10 @@ async function watchForMovement(page: Page, texts: string[]) {
 // Drags with small mouse steps, as dnd-kit follows pointer moves rather than
 // the drop alone, and lets go once a screen reader would hear the item is at
 // `position` and the other items have finished sliding aside. Returns the
-// furthest any of `texts` then moved on screen, in pixels.
+// furthest any of `texts` then moved within `list`, in pixels.
 async function drag(
   page: Page,
+  list: string,
   from: string,
   onto: string,
   position: string,
@@ -801,13 +810,13 @@ async function drag(
     .poll(
       async () => {
         const previous = last;
-        last = await itemTops(page, texts);
+        last = await itemTops(page, list, texts);
         return JSON.stringify(last) === JSON.stringify(previous);
       },
       { intervals: [300] },
     )
     .toBe(true);
-  const furthestMoved = await watchForMovement(page, texts);
+  const furthestMoved = await watchForMovement(page, list, texts);
   await page.mouse.up();
   // Long enough for any animation after the drop to play
   await page.waitForTimeout(600);
@@ -848,7 +857,7 @@ test("Items can be reordered on one device and the other sees the new order", as
   });
 
   await test.step("When Bob drags an item down, Alice sees it move", async () => {
-    const moved = await drag(bobPage, bread, cheese, "3 of 3", names);
+    const moved = await drag(bobPage, aisle, bread, cheese, "3 of 3", names);
     // Only the dropped item settles into place, by a few pixels. Nothing jumps
     // away and slides back.
     expect(moved).toBeLessThan(15);
