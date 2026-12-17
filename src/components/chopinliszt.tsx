@@ -480,7 +480,8 @@ function ItemList({
           <Group justify="space-between" mb="xs">
             <Text size="md">Completed</Text>
             <Button
-              variant="default"
+              variant="subtle"
+              c="dimmed"
               size="xs"
               aria-label={`Clear completed from ${name}`}
               onClick={() => {
@@ -1142,7 +1143,10 @@ const ChopinLiszt = ({
         </Title>
         <Button
           id="new-list"
-          variant="default"
+          variant="subtle"
+          // The same orange as the site's links, which is also darker in the
+          // light scheme so it keeps its contrast
+          c="var(--mantine-color-anchor)"
           leftSection={<IconPlus size={18} />}
           onClick={() => {
             openNameDialog(null);
@@ -1208,7 +1212,8 @@ const ChopinLiszt = ({
                         data-list-options={list.id}
                         aria-label={`Options for ${list.name}`}
                         size="xl"
-                        variant="default"
+                        variant="subtle"
+                        c="dimmed"
                       >
                         <IconDots />
                       </ActionIcon>
