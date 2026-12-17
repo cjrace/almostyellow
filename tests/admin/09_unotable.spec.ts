@@ -9,6 +9,7 @@ import {
   type PreviewScenario,
 } from "../unogame-preview";
 import { signIn } from "./helpers";
+import { FIRESTORE_BROWSER_HOST } from "../ports.mts";
 
 // The table at its awkward sizes and states, in a real room. Cam hosts and
 // sits at the table; each scenario is a real engine state written into the
@@ -781,7 +782,7 @@ test.describe("Looking at the Uno table in a real room", () => {
       // Held, not refused: Firestore takes about ten seconds to give up on a
       // request, and calls a refused one offline at once
       await page.route(
-        (url) => url.host === process.env.FIRESTORE_EMULATOR_HOST,
+        (url) => url.host === FIRESTORE_BROWSER_HOST,
         () => new Promise<void>(() => undefined),
       );
       await page.reload();

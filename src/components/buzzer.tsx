@@ -159,8 +159,11 @@ export default function Buzzer({
       alive = false;
     };
   }, [config, active, playerId, hosting]);
+  // A host reads the room with their own sign-in, so joining as a player must
+  // not restart this: buzzing is unavailable while it reconnects.
+  const guest = hosting ? null : client;
   useEffect(() => {
-    if (!active || (!hosting && client?.code !== active)) return;
+    if (!active || (!hosting && guest?.code !== active)) return;
     let unsubscribe: (() => void) | undefined;
     let alive = true;
     async function subscribe() {
@@ -170,7 +173,7 @@ export default function Buzzer({
           await firestoreTokenAction(),
         );
       }
-      const db = hosting ? clientFirestore(config) : client?.db;
+      const db = hosting ? clientFirestore(config) : guest?.db;
       if (!db || !alive) return;
       unsubscribe = watchRoom(
         db,
@@ -200,7 +203,7 @@ export default function Buzzer({
       alive = false;
       unsubscribe?.();
     };
-  }, [client, active, hosting, config]);
+  }, [guest, active, hosting, config]);
   useEffect(() => {
     if (!room || room.phase === "ended") return;
     const db = hosting ? clientFirestore(config) : client?.db;

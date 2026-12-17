@@ -6,6 +6,8 @@
 export const DEFAULT_PORTS = {
   app: 3000,
   firestore: 8080,
+  // Where the browser reaches Firestore on Windows (scripts/firestore-proxy.mts)
+  firestoreProxy: 8085,
   auth: 9099,
   // The Firebase CLI starts these two as well, whatever emulators are asked for
   hub: 4400,
@@ -23,6 +25,7 @@ export function portsAt(offset: number): Ports {
   return {
     app: DEFAULT_PORTS.app + offset,
     firestore: DEFAULT_PORTS.firestore + offset,
+    firestoreProxy: DEFAULT_PORTS.firestoreProxy + offset,
     auth: DEFAULT_PORTS.auth + offset,
     hub: DEFAULT_PORTS.hub + offset,
     logging: DEFAULT_PORTS.logging + offset,
@@ -56,6 +59,11 @@ export async function findFreeOffset(
 }
 
 export const ports = portsAt(offsetFromEnv());
+
+// The host and port the browser uses for the Firestore emulator
+export const FIRESTORE_BROWSER_HOST = `127.0.0.1:${String(
+  process.platform === "win32" ? ports.firestoreProxy : ports.firestore,
+)}`;
 
 // Where the site is served, with no trailing slash, and as it appears in a URL
 // query such as ?callbackUrl=
