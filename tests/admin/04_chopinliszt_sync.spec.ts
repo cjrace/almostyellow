@@ -480,8 +480,8 @@ async function startList(page: Page, name: string) {
   await page.getByRole("button", { name: "Create list" }).click();
   const dialog = page.getByRole("dialog", { name: "Add new items" });
   await expect(
-    dialog.getByRole("combobox", { name: "List" }).locator("option:checked"),
-  ).toHaveText(name);
+    dialog.getByRole("combobox", { name: "List", exact: true }),
+  ).toHaveValue(name);
   await expect(
     dialog.getByPlaceholder("Add new items, one per line..."),
   ).toBeFocused();
@@ -497,9 +497,14 @@ async function createList(page: Page, name: string) {
   );
 }
 
+async function chooseList(page: Page, list: string) {
+  await page.getByRole("combobox", { name: "List", exact: true }).click();
+  await page.getByRole("option", { name: list, exact: true }).click();
+}
+
 async function addItemsToList(page: Page, list: string, ...texts: string[]) {
   await page.getByRole("button", { name: "Add new item(s)" }).click();
-  await page.getByRole("combobox", { name: "List" }).selectOption(list);
+  await chooseList(page, list);
   await page
     .getByPlaceholder("Add new items, one per line...")
     .fill(texts.join("\n"));
@@ -692,7 +697,7 @@ test("The add dialog says when its list was deleted on another device, and keeps
     .click();
   await expect(text).toHaveValue(lamp);
 
-  await page.getByRole("combobox", { name: "List" }).selectOption("Food shop");
+  await chooseList(page, "Food shop");
   await page
     .getByRole("button", { name: "Add item(s) and close modal" })
     .click();

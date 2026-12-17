@@ -12,7 +12,7 @@ import {
   Checkbox,
   Modal,
   Menu,
-  NativeSelect,
+  Select,
   Button,
   Textarea,
   TextInput,
@@ -137,6 +137,8 @@ const MAX_LIST_NAME_LENGTH = 50;
 
 // The main list's name, as its heading and in the add dialog's list picker
 const MAIN_LIST_NAME = "Food shop";
+// Mantine's Select needs a non-empty value for the main list
+const MAIN_LIST_VALUE = "main";
 
 const OPEN_LISTS_KEY = "chopinliszt-open-lists";
 
@@ -986,12 +988,15 @@ const ChopinLiszt = ({
         closeButtonProps={{ "aria-label": "Close modal" }}
         title="Add new items"
       >
-        <NativeSelect
+        <Select
           label="List"
           mb="md"
-          value={addToListId ?? ""}
-          onChange={(e) => {
-            setAddToListId(e.currentTarget.value || null);
+          allowDeselect={false}
+          value={addToListId ?? MAIN_LIST_VALUE}
+          onChange={(value) => {
+            setAddToListId(
+              value === null || value === MAIN_LIST_VALUE ? null : value,
+            );
           }}
           // Shown while the dialog is open, so say so to screen readers
           errorProps={{ role: "alert" }}
@@ -1001,7 +1006,7 @@ const ChopinLiszt = ({
               : null
           }
           data={[
-            { value: "", label: MAIN_LIST_NAME },
+            { value: MAIN_LIST_VALUE, label: MAIN_LIST_NAME },
             ...lists.map((list) => ({ value: list.id, label: list.name })),
             ...(addToListGone
               ? [{ value: addToListId, label: "Deleted list", disabled: true }]
