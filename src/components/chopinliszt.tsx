@@ -863,17 +863,36 @@ const ChopinLiszt = ({
       from,
       to,
     );
+    const newOrders = new Map<string, number>();
     if (order === null) {
       const moved = arrayMove(shown, from, to);
       const orders = renumber(moved.map((other) => other.order));
+      moved.forEach((other, index) => newOrders.set(other.id, orders[index]));
+    } else {
+      newOrders.set(item.id, order);
+    }
+    // Firestore's listener only reports the move after dnd-kit has let go of
+    // the rows, which would draw them in the old order and then slide them
+    // into the new one. Reorder them now, in the same render as the drop, and
+    // sort as the query does. A refused write is put right by the listener.
+    setItems(
+      (current) =>
+        current
+          ?.map((other) => ({
+            ...other,
+            order: newOrders.get(other.id) ?? other.order,
+          }))
+          .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1)) ?? null,
+    );
+    if (order === null) {
       const batch = writeBatch(db);
-      moved.forEach((other, index) => {
-        batch.update(doc(db, COLLECTION, other.id), {
-          order: orders[index],
+      for (const [id, newOrder] of newOrders) {
+        batch.update(doc(db, COLLECTION, id), {
+          order: newOrder,
           updatedAt: serverTimestamp(),
           updatedBy: uid,
         });
-      });
+      }
       batch.commit().catch(saveFailed);
     } else {
       updateDoc(doc(db, COLLECTION, item.id), {
