@@ -14,6 +14,7 @@ describe("Ports for a test run or a preview", () => {
     expect(portsAt(20)).toEqual({
       app: 3020,
       firestore: 8100,
+      firestoreProxy: 8105,
       auth: 9119,
       hub: 4420,
       logging: 4520,
