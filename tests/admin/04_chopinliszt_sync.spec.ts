@@ -31,6 +31,9 @@ import { BASE_URL, FIRESTORE_BROWSER_HOST } from "../ports.mts";
 //   on the main list. Deleting a list asks first, and deletes its items. An
 //   item added offline to a list deleted meanwhile is dropped, and the add
 //   dialog says when its list has been deleted on the other device.
+// - Items still to get can be put in a different order, by dragging them or
+//   from the menu a tap on an item's handle opens, and the other phone sees
+//   the new order.
 //
 // Alice and Bob each have the list open in their own browser, as on two
 // phones. Every test running at the same time shares the one list, so each
@@ -115,10 +118,40 @@ async function savedItem(id: string | null) {
     ? ((await response.json()) as {
         fields: {
           checked: { booleanValue: boolean };
+          order: { integerValue?: string; doubleValue?: number };
           updatedBy: { stringValue: string };
         };
       })
     : null;
+}
+
+// Sets an item's order straight in the emulator, skipping the rules
+async function setSavedOrder(id: string | null, order: number) {
+  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
+  const project = String(process.env.FIREBASE_PROJECT_ID);
+  const response = await fetch(
+    `http://${host}/v1/projects/${project}/databases/(default)/documents/shoppingItems/${String(id)}?updateMask.fieldPaths=order&currentDocument.exists=true`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer owner",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ fields: { order: { integerValue: order } } }),
+    },
+  );
+  expect(response.ok).toBe(true);
+}
+
+// The order Firestore has saved for each of the given items
+async function savedOrders(page: Page, texts: string[]) {
+  return Promise.all(
+    texts.map(async (text) => {
+      const saved = await savedItem(await item(page, text).getAttribute("id"));
+      const order = saved?.fields.order;
+      return Number(order?.integerValue ?? order?.doubleValue);
+    }),
+  );
 }
 
 function uniqueName(label: string) {
@@ -664,4 +697,267 @@ test("The add dialog says when its list was deleted on another device, and keeps
     .getByRole("button", { name: "Add item(s) and close modal" })
     .click();
   await expect(item(bobPage, lamp)).toBeVisible();
+});
+
+// The given items, in the order the page shows them
+async function shownOrder(page: Page, texts: string[]) {
+  const labels = await page
+    .getByRole("checkbox")
+    .evaluateAll((boxes) =>
+      boxes.map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? "",
+      ),
+    );
+  return labels.filter((label) => texts.includes(label));
+}
+
+// How far below the list's heading each of the given items is, counting where
+// a drag or an animation has moved it to. Measured from the heading, as other
+// tests add and remove items and lists above it at the same time.
+async function itemTops(page: Page, list: string, texts: string[]) {
+  return page.getByRole("checkbox").evaluateAll(
+    (boxes, { list, names }) => {
+      const heading = [
+        ...document.querySelectorAll("[data-list-heading]"),
+      ].find((element) => element.textContent.includes(list));
+      const from = heading?.getBoundingClientRect().top ?? NaN;
+      return names.map((name) => {
+        const box = boxes.find(
+          (box) => (box as HTMLInputElement).labels?.[0]?.textContent === name,
+        );
+        return (box?.getBoundingClientRect().top ?? NaN) - from;
+      });
+    },
+    { list, names: texts },
+  );
+}
+
+// Watches the given items on every frame from now on, and returns a function
+// giving the furthest any of them has been from where it is now, in pixels
+async function watchForMovement(page: Page, list: string, texts: string[]) {
+  await page.evaluate(
+    ({ list, names }) => {
+      const tops = () => {
+        const heading = [
+          ...document.querySelectorAll("[data-list-heading]"),
+        ].find((element) => element.textContent.includes(list));
+        const from = heading?.getBoundingClientRect().top ?? NaN;
+        const boxes = [
+          ...document.querySelectorAll<HTMLInputElement>(
+            'input[type="checkbox"]',
+          ),
+        ];
+        return names.map((name) => {
+          const box = boxes.find(
+            (box) => box.labels?.[0]?.textContent === name,
+          );
+          return (box?.getBoundingClientRect().top ?? NaN) - from;
+        });
+      };
+      const start = tops();
+      const watched = { furthest: 0 };
+      const everyFrame = () => {
+        tops().forEach((top, index) => {
+          watched.furthest = Math.max(
+            watched.furthest,
+            Math.abs(top - start[index]),
+          );
+        });
+        requestAnimationFrame(everyFrame);
+      };
+      requestAnimationFrame(everyFrame);
+      Object.assign(window, { watched });
+    },
+    { list, names: texts },
+  );
+  return () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { watched: { furthest: number } }).watched
+          .furthest,
+    );
+}
+
+// Drags with small mouse steps, as dnd-kit follows pointer moves rather than
+// the drop alone, and lets go once a screen reader would hear the item is at
+// `position` and the other items have finished sliding aside. Returns the
+// furthest any of `texts` then moved within `list`, in pixels.
+async function drag(
+  page: Page,
+  list: string,
+  from: string,
+  onto: string,
+  position: string,
+  texts: string[],
+) {
+  const handle = page.getByRole("button", { name: `Move ${from}` });
+  const target = item(page, onto);
+  // Mouse positions are within the window, so the items must be on screen,
+  // and away from its edges, where dnd-kit scrolls the page while dragging
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const start = await handle.boundingBox();
+  const end = await target.boundingBox();
+  if (!start || !end) throw new Error("Nothing to drag");
+  const x = start.x + start.width / 2;
+  await page.mouse.move(x, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, end.y + end.height / 2 + 5, { steps: 10 });
+  await expect(
+    page.getByRole("status").filter({ hasText: `${from} is at` }),
+  ).toHaveText(`${from} is at ${position}.`);
+  let last: number[] = [];
+  await expect
+    .poll(
+      async () => {
+        const previous = last;
+        last = await itemTops(page, list, texts);
+        return JSON.stringify(last) === JSON.stringify(previous);
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  const furthestMoved = await watchForMovement(page, list, texts);
+  await page.mouse.up();
+  // Long enough for any animation after the drop to play
+  await page.waitForTimeout(600);
+  return furthestMoved();
+}
+
+test("Items can be reordered on one device and the other sees the new order", async ({
+  page,
+  bobPage,
+}) => {
+  // A list of its own, so items other tests add cannot get in between
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  const eggs = uniqueName("Eggs");
+  const names = [bread, cheese, eggs];
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, ...names);
+  // The add dialog gives focus back to its button once it has closed, which
+  // would close a menu opened before then
+  await expect(page.locator("#add-items")).toBeFocused();
+  await expandList(bobPage, aisle);
+  await expect(item(bobPage, eggs)).toBeVisible();
+
+  await test.step("When Alice taps an item's handle and moves it up, Bob sees it move", async () => {
+    await page.getByRole("button", { name: `Move ${eggs}` }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Move down" }),
+    ).toBeDisabled();
+    await page.getByRole("menuitem", { name: "Move up" }).click();
+    await expect
+      .poll(() => shownOrder(bobPage, names))
+      .toEqual([bread, eggs, cheese]);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Moved" }),
+    ).toHaveText(`Moved ${eggs} to 2 of 3.`);
+  });
+
+  await test.step("When Bob drags an item down, Alice sees it move", async () => {
+    const moved = await drag(bobPage, aisle, bread, cheese, "3 of 3", names);
+    // Only the dropped item settles into place, by a few pixels. Nothing jumps
+    // away and slides back.
+    expect(moved).toBeLessThan(15);
+    await expect
+      .poll(() => shownOrder(page, names))
+      .toEqual([eggs, cheese, bread]);
+  });
+
+  await test.step("When Alice moves an item with the keyboard, Bob sees it move", async () => {
+    const handle = page.getByRole("button", { name: `Move ${bread}` });
+    // dnd-kit measures the list after each key, so wait for what a screen
+    // reader would hear before pressing the next
+    const heard = page.getByRole("status").filter({ hasText: bread });
+    await handle.focus();
+    await page.keyboard.press("Space");
+    await expect(handle).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(heard).toHaveText(`${bread} is at 2 of 3.`);
+    await page.keyboard.press("ArrowUp");
+    await expect(heard).toHaveText(`${bread} is at 1 of 3.`);
+    await page.keyboard.press("Space");
+    await expect(heard).toHaveText(`Dropped ${bread} at 1 of 3.`);
+    await expect
+      .poll(() => shownOrder(bobPage, names))
+      .toEqual([bread, eggs, cheese]);
+    await expect(handle).toBeFocused();
+  });
+
+  await test.step("Then the order is kept after reloading", async () => {
+    await bobPage.reload();
+    // Still open, as he opened it earlier in this tab
+    await expect(item(bobPage, bread)).toBeVisible();
+    await expect
+      .poll(() => shownOrder(bobPage, names))
+      .toEqual([bread, eggs, cheese]);
+  });
+});
+
+test("An item can be moved between two with no room between them", async ({
+  page,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  const eggs = uniqueName("Eggs");
+  const names = [bread, cheese, eggs];
+  await openList(page, getCredentials());
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, ...names);
+
+  // Many moves between the same two items end with no number left between
+  // them, as when they share one
+  for (const name of [bread, cheese]) {
+    const id = await item(page, name).getAttribute("id");
+    await expect.poll(() => savedItem(id), SYNC).not.toBeNull();
+    await setSavedOrder(id, 1000);
+  }
+  // Loads the list again with the new orders
+  await page.reload();
+  await expect(item(page, eggs)).toBeVisible();
+  // Items sharing an order can be shown either way round
+  const [first, second, last] = await shownOrder(page, names);
+  expect(last).toBe(eggs);
+
+  await page.getByRole("button", { name: `Move ${eggs}` }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect
+    .poll(() => shownOrder(page, names))
+    .toEqual([first, eggs, second]);
+  // All three are renumbered together
+  await expect
+    .poll(() => savedOrders(page, [first, eggs, second]))
+    .toEqual([1000, 1001, 1002]);
+});
+
+test("Focus stays on an item when another is added on the other device", async ({
+  page,
+  bobPage,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread);
+  const handle = page.getByRole("button", { name: `Move ${bread}` });
+  await expect(handle).toBeHidden();
+  // The add dialog gives focus back to its button once it has closed
+  await expect(page.locator("#add-items")).toBeFocused();
+  await item(page, bread).focus();
+
+  await expandList(bobPage, aisle);
+  await addItemsToList(bobPage, aisle, cheese);
+  await expect(handle).toBeVisible();
+  await expect(item(page, bread)).toBeFocused();
+
+  // And when it is the only one left again
+  await item(bobPage, cheese).click();
+  await expect(handle).toBeHidden();
+  await expect(item(page, bread)).toBeFocused();
 });

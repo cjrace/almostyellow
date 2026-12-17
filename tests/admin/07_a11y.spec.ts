@@ -128,6 +128,48 @@ for (const scheme of schemes) {
       await expect(trigger).toBeFocused();
     });
 
+    // The list is shared with other tests, so this adds and removes items of
+    // its own
+    test("An item's handle and its move menu pass accessibility checks", async ({
+      page,
+    }) => {
+      const first = `Move check ${randomUUID()}`;
+      const second = `Move check ${randomUUID()}`;
+      await signIn(page);
+      await page.goto("/admin/chopinliszt");
+      await page.getByRole("button", { name: "Add new item(s)" }).click();
+      await page
+        .getByPlaceholder("Add new items, one per line...")
+        .fill(`${first}\n${second}`);
+      await page
+        .getByRole("button", { name: "Add item(s) and close modal" })
+        .click();
+
+      // Wait for the add dialog to give focus back before using the handle
+      await expect(page.locator("#add-items")).toBeFocused();
+      const move = page.getByRole("button", { name: `Move ${second}` });
+      await move.click();
+      await expect(
+        page.getByRole("menuitem", { name: "Move up" }),
+      ).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+      await page.keyboard.press("Escape");
+      await expect(move).toBeFocused();
+
+      // From the keyboard the handle picks the item up rather than opening
+      // the menu
+      await page.keyboard.press("Space");
+      await expect(move).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page.getByRole("menuitem", { name: "Move up" }),
+      ).toBeHidden();
+      await expectNoUnexpectedAxeViolations(page);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("button", { name: `Delete ${first}` }).click();
+      await page.getByRole("button", { name: `Delete ${second}` }).click();
+    });
+
     test("Extra lists and their dialogs pass accessibility checks and return focus", async ({
       page,
     }) => {
@@ -223,6 +265,83 @@ test(
     await expect(box).toHaveCount(0);
     await expect(page.locator("main *:focus")).toHaveCount(1);
 
+    await page.getByRole("button", { name: `Delete ${second}` }).click();
+  },
+);
+
+test(
+  "Items move without sliding when reduced motion is preferred",
+  { tag: "@desktop" },
+  async ({ page }) => {
+    const first = `Motion test ${randomUUID()}`;
+    const second = `Motion test ${randomUUID()}`;
+    await signIn(page);
+    await page.goto("/admin/chopinliszt");
+    await page.getByRole("button", { name: "Add new item(s)" }).click();
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${first}\n${second}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+
+    // Wait for the add dialog to give focus back before using the handle
+    await expect(page.locator("#add-items")).toBeFocused();
+    const move = page.getByRole("button", { name: `Move ${second}` });
+    const sliding = page.locator('main div[style*="transform 200ms"]');
+    const pickUp = async () => {
+      await move.focus();
+      await page.keyboard.press("Space");
+      await expect(move).toHaveAttribute("aria-pressed", "true");
+    };
+    await pickUp();
+    await expect(sliding).not.toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(move).not.toHaveAttribute("aria-pressed", "true");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await pickUp();
+    await page.keyboard.press("ArrowUp");
+    await expect(
+      page.getByRole("status").filter({ hasText: `${second} is at` }),
+    ).toHaveCount(1);
+    await expect(sliding).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: `Delete ${first}` }).click();
+    await page.getByRole("button", { name: `Delete ${second}` }).click();
+  },
+);
+
+// Moving an item from the menu its handle opens puts focus back on that
+// handle, ready to move it again
+test(
+  "Focus returns to an item's handle after moving it from the menu",
+  { tag: "@phone" },
+  async ({ page }) => {
+    const first = `Move test ${randomUUID()}`;
+    const second = `Move test ${randomUUID()}`;
+    await signIn(page);
+    await page.goto("/admin/chopinliszt");
+    await page.getByRole("button", { name: "Add new item(s)" }).click();
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${first}\n${second}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+
+    // Wait for the add dialog to give focus back before using the handle
+    await expect(page.locator("#add-items")).toBeFocused();
+    const move = page.getByRole("button", { name: `Move ${second}` });
+    await move.tap();
+    await page.getByRole("menuitem", { name: "Move up" }).tap();
+    await expect(move).toBeFocused();
+    await expect(
+      page.getByRole("status").filter({ hasText: second }),
+    ).toContainText("Moved");
+
+    await page.getByRole("button", { name: `Delete ${first}` }).click();
     await page.getByRole("button", { name: `Delete ${second}` }).click();
   },
 );

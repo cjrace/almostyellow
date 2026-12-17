@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FirebaseError } from "firebase/app";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { signInAction } from "@/actions/signInAction";
@@ -62,6 +63,7 @@ export default function LoginForm({
   callbackUrl?: string;
   firebaseConfig: FirebaseClientConfig;
 }) {
+  const router = useRouter();
   const [errorMessage, setErrorMessage] = useState<string | undefined>(
     undefined,
   );
@@ -78,8 +80,10 @@ export default function LoginForm({
     startTransition(() => {
       signIn(firebaseConfig, email, password, callbackUrl)
         .then((result) => {
-          if (result) {
-            setErrorMessage(result);
+          if ("error" in result) {
+            setErrorMessage(result.error);
+          } else {
+            router.replace(result.redirectTo);
           }
         })
         .catch((error: unknown) => {
