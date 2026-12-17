@@ -91,13 +91,16 @@ describe("signInAction", () => {
   it("sets no cookie when Firebase refuses the token", async () => {
     createSessionCookie.mockResolvedValue(null);
 
-    expect(await signInAction("id-token")).toBe("Invalid credentials.");
+    expect(await signInAction("id-token")).toEqual({
+      error: "Invalid credentials.",
+    });
     expect(cookieStore.set).not.toHaveBeenCalled();
-    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("does not pass anything but a string to Firebase", async () => {
-    expect(await signInAction({ token: "x" })).toBe("Invalid credentials.");
+    expect(await signInAction({ token: "x" })).toEqual({
+      error: "Invalid credentials.",
+    });
     expect(createSessionCookie).not.toHaveBeenCalled();
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
@@ -123,8 +126,10 @@ describe("signInAction", () => {
   ])("sends %j on to %s", async (redirectTo, expected) => {
     createSessionCookie.mockResolvedValue("session-value");
 
-    await signInAction("id-token", redirectTo);
-    expect(redirect).toHaveBeenCalledWith(expected);
+    expect(await signInAction("id-token", redirectTo)).toEqual({
+      redirectTo: expected,
+    });
+    expect(redirect).not.toHaveBeenCalled();
   });
 });
 
