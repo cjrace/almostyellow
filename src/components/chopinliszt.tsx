@@ -240,6 +240,9 @@ function ItemRow({
           }}
           label={item.text}
           size="lg"
+          // Keeps the box level with the handle and delete button when the
+          // label wraps onto several lines
+          styles={{ body: { alignItems: "center" } }}
           style={{ overflowWrap: "anywhere" }}
         />
         {item.pending && (
