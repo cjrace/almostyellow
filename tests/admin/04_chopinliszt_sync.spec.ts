@@ -34,6 +34,8 @@ import { BASE_URL } from "../ports.mts";
 // - Items still to get can be put in a different order, by dragging them or
 //   from the menu a tap on an item's handle opens, and the other phone sees
 //   the new order.
+// - The same menu moves an item to another list, and the other phone sees it
+//   move.
 //
 // Alice and Bob each have the list open in their own browser, as on two
 // phones. Every test running at the same time shares the one list, so each
@@ -850,19 +852,82 @@ test("Focus stays on an item when another is added on the other device", async (
   await openBothLists(page, bobPage);
   await createList(page, aisle);
   await addItemsToList(page, aisle, bread);
+  // The only item on its list still has a handle, to move it to another list
   const handle = page.getByRole("button", { name: `Move ${bread}` });
-  await expect(handle).toBeHidden();
+  await expect(handle).toBeVisible();
   // The add dialog gives focus back to its button once it has closed
   await expect(page.locator("#add-items")).toBeFocused();
   await item(page, bread).focus();
 
   await expandList(bobPage, aisle);
   await addItemsToList(bobPage, aisle, cheese);
-  await expect(handle).toBeVisible();
+  await expect(item(page, cheese)).toBeVisible();
   await expect(item(page, bread)).toBeFocused();
 
   // And when it is the only one left again
   await item(bobPage, cheese).click();
-  await expect(handle).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: `Move ${cheese}` }),
+  ).toBeHidden();
   await expect(item(page, bread)).toBeFocused();
+});
+
+test("An item can be moved to another list and the other device sees it move", async ({
+  page,
+  bobPage,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread, cheese);
+  // The add dialog gives focus back to its button once it has closed, which
+  // would close a menu opened before then
+  await expect(page.locator("#add-items")).toBeFocused();
+  await expandList(bobPage, aisle);
+  await expect(item(bobPage, bread)).toBeVisible();
+  const id = await item(page, bread).getAttribute("id");
+
+  await test.step("When Alice moves an item to the main list, Bob sees it there", async () => {
+    await page.getByRole("button", { name: `Move ${bread}` }).click();
+    await page.getByRole("menuitem", { name: "Move to Food shop" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Moved" }),
+    ).toHaveText(`Moved ${bread} to Food shop.`);
+    // Focus goes to the item left behind
+    await expect(item(page, cheese)).toBeFocused();
+    await expect
+      .poll(async () => (await savedItem(id))?.fields, SYNC)
+      .not.toHaveProperty("listId");
+    await expect(
+      bobPage
+        .getByRole("button", { name: new RegExp(`^${aisle}`) })
+        .filter({ hasText: "1 to get" }),
+    ).toBeVisible();
+    await expect(item(bobPage, bread)).toBeVisible();
+  });
+
+  await test.step("When Bob moves it back, Alice sees it at the bottom of the list", async () => {
+    // From the keyboard, where Enter opens the menu
+    await bobPage.getByRole("button", { name: `Move ${bread}` }).focus();
+    await bobPage.keyboard.press("Enter");
+    const destination = bobPage.getByRole("menuitem", {
+      name: `Move to ${aisle}`,
+      exact: true,
+    });
+    // The menu focuses its first option as it opens, so wait for that first
+    await expect(bobPage.locator('[role="menuitem"]:focus')).toHaveCount(1);
+    await destination.focus();
+    await expect(destination).toBeFocused();
+    await bobPage.keyboard.press("Enter");
+    await expect
+      .poll(() => shownOrder(page, [bread, cheese]))
+      .toEqual([cheese, bread]);
+    await expect(
+      page
+        .getByRole("button", { name: new RegExp(`^${aisle}`) })
+        .filter({ hasText: "2 to get" }),
+    ).toBeVisible();
+  });
 });
