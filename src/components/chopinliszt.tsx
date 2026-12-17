@@ -1180,7 +1180,7 @@ const ChopinLiszt = ({
                     miw={0}
                     data-list-heading={list.id}
                   >
-                    <Group gap="xs">
+                    <Group gap="xs" align="baseline">
                       <Text fw={500} style={{ overflowWrap: "anywhere" }}>
                         {list.name}
                       </Text>
