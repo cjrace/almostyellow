@@ -2,7 +2,7 @@ import { test, expect } from "../playwright";
 import { getCredentials } from "./helpers";
 import { BASE_URL, ENCODED_BASE_URL } from "../ports.mts";
 
-test("Redirected back to the originally requested admin page after login", async ({
+test("Returns to the requested admin page without a sign-in error", async ({
   page,
 }) => {
   const { email, password } = getCredentials();
@@ -14,6 +14,25 @@ test("Redirected back to the originally requested admin page after login", async
 
   await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
   await page.getByPlaceholder("Enter password").fill(password);
+
+  // Record anything announced by the form before navigation removes it.
+  const alertMessages = await page
+    .locator("form")
+    .getByRole("alert")
+    .evaluateHandle((alert) => {
+      const messages: string[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const { addedNodes } of records) {
+          for (const node of addedNodes) {
+            const message = node.textContent?.trim();
+            if (message) messages.push(message);
+          }
+        }
+      });
+      observer.observe(alert, { childList: true, subtree: true });
+      return messages;
+    });
+
   await Promise.all([
     page.waitForURL("/admin/holidays", { timeout: 15_000 }),
     page.getByRole("button", { name: "Log in" }).click(),
@@ -21,6 +40,8 @@ test("Redirected back to the originally requested admin page after login", async
 
   await expect(page).toHaveTitle("Holidays | Almost Yellow");
   await expect(page.locator("h1")).toContainText("Our trips and holidays");
+  expect(await alertMessages.jsonValue()).toEqual([]);
+  await alertMessages.dispose();
 });
 
 test("Redirected back to a deep admin route with an id after login", async ({
