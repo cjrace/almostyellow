@@ -12,6 +12,7 @@ import {
   ActionIcon,
 } from "@mantine/core";
 import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
+import { toCsv } from "@/whiskyjournal/csv";
 import { WhiskyCard } from "@/components/whiskycard";
 import BackToTop from "@/components/backtotop";
 
@@ -134,31 +135,32 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
       "Notes",
     ];
     const rows = searchedWhiskyData.map((whisky) => [
-      `"${whisky.last_edited.toISOString()}"`,
-      `"${whisky.whisky_id}"`,
-      `"${whisky.name}"`,
-      `"${whisky.distillery}"`,
-      `"${whisky.country_region}"`,
-      `"${String(whisky.age)}"`,
-      `"${whisky.grain}"`,
-      `"${String(whisky.abv)}"`,
-      `"${String(whisky.rating)}"`,
-      `"${String(whisky.price)}"`,
-      `"${whisky.notes}"`,
+      whisky.last_edited.toISOString(),
+      whisky.whisky_id,
+      whisky.name,
+      whisky.distillery,
+      whisky.country_region,
+      String(whisky.age),
+      whisky.grain,
+      String(whisky.abv),
+      String(whisky.rating),
+      String(whisky.price),
+      whisky.notes,
     ]);
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers, ...rows].map((e) => e.join(",")).join("\n");
-
-    const encodedUri = encodeURI(csvContent);
+    // A data: URL would be cut short at the first #, so download a Blob
+    const blob = new Blob([toCsv(headers, rows)], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     const today = new Date().toISOString().split("T")[0];
     link.setAttribute("download", `whisky_journal_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (

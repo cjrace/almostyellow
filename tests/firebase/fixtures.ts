@@ -39,7 +39,8 @@ export const whiskies = [
     abv: 45.8,
     rating: 5,
     price: 2,
-    notes: "Peppery and smoky",
+    // Characters the CSV download has to keep intact
+    notes: 'Peppery, "smoky" #1\nAnd salty',
     createdAt: CREATED,
     updatedAt: CREATED,
   },
