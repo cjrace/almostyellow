@@ -70,6 +70,20 @@
   }
 }
 
+button.tile {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A tile of its own under the grid, at the foot of the screen however much
+   space that leaves above it */
+.foot {
+  display: grid;
+  grid-auto-rows: minmax(8rem, auto);
+  margin-top: auto;
+}
+
 .tile:hover {
   transform: translateY(-3px);
   box-shadow: 0 0 22px color-mix(in srgb, var(--tile-accent) 40%, transparent);
@@ -147,21 +161,21 @@
 
 /* Icons and text grow with the screen, as the tiles do */
 @mixin larger-than $mantine-breakpoint-sm {
-  .grid .icon svg {
+  .tile .icon svg {
     width: clamp(2.5rem, 7vmin, 5rem);
     height: clamp(2.5rem, 7vmin, 5rem);
   }
 
-  .grid .big .icon svg {
+  .tile.big .icon svg {
     width: clamp(4rem, 14vmin, 9rem);
     height: clamp(4rem, 14vmin, 9rem);
   }
 
-  .grid .title {
+  .tile .title {
     font-size: clamp(var(--mantine-font-size-lg), 2.6vmin, 1.75rem);
   }
 
-  .grid .description {
+  .tile .description {
     font-size: clamp(var(--mantine-font-size-sm), 1.8vmin, 1.25rem);
   }
 }

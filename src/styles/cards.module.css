@@ -8,6 +8,58 @@
     border-color 0.15s;
 }
 
+.card .image {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* On a desktop a grid of cards fills the screen: each stacks its contents in
+   the middle, and they grow with the window */
+@media (min-width: 62em) {
+  .fill {
+    flex: 1;
+    grid-auto-rows: minmax(min-content, 1fr);
+  }
+
+  .fill .card {
+    justify-content: center;
+  }
+
+  .fill .body {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .fill .image {
+    width: clamp(2.5rem, 8vmin, 7rem);
+    height: clamp(2.5rem, 8vmin, 7rem);
+  }
+
+  .fill .text {
+    flex: 0 1 auto;
+    padding-inline: var(--mantine-spacing-md);
+  }
+
+  .fill .heading {
+    justify-content: center;
+  }
+
+  .fill .title {
+    font-size: clamp(var(--mantine-font-size-lg), 2.6vmin, 1.75rem);
+  }
+
+  /* The link has its own font size otherwise */
+  .fill .title .link {
+    font-size: inherit;
+    font-weight: 700;
+  }
+
+  .fill .description {
+    font-size: clamp(var(--mantine-font-size-sm), 1.8vmin, 1.25rem);
+  }
+}
+
 .link {
   color: inherit;
   text-decoration: none;

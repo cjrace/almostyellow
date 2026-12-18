@@ -30,23 +30,21 @@ export default function GamesCard({
       h="100%"
       className={styles.card}
     >
-      <Group wrap="nowrap" gap="sm" miw={0}>
+      <Group wrap="nowrap" gap="sm" miw={0} className={styles.body}>
         <Image
           component={NextImage}
           width={40}
           height={40}
-          sizes="40px"
+          sizes="(min-width: 62em) 112px, 40px"
           aria-hidden
           alt=""
           src={imagePath}
-          h={40}
-          w={40}
           fit="contain"
-          style={{ flexShrink: 0 }}
+          className={styles.image}
         />
-        <Box miw={0} flex={1} pr="lg">
-          <Group gap="xs">
-            <Text component="h2" size="md" fw={500}>
+        <Box miw={0} flex={1} pr="lg" className={styles.text}>
+          <Group gap="xs" className={styles.heading}>
+            <Text component="h2" size="md" fw={500} className={styles.title}>
               <Anchor
                 component={Link}
                 href={link}
@@ -63,7 +61,7 @@ export default function GamesCard({
               </Badge>
             )}
           </Group>
-          <Text size="sm" c="dimmed">
+          <Text size="sm" c="dimmed" className={styles.description}>
             {description}
           </Text>
         </Box>

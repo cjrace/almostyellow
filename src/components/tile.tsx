@@ -3,7 +3,8 @@ import type { CSSProperties, ReactNode } from "react";
 import styles from "@/styles/tiles.module.css";
 
 interface TileProps {
-  href: string;
+  // Without one the tile is a button that submits the form around it
+  href?: string;
   icon: ReactNode;
   title: string;
   description?: string;
@@ -14,7 +15,7 @@ interface TileProps {
   size?: "big" | "tall" | "wide";
 }
 
-// A link shown as a tile on the homepage and the admin page
+// A link or submit button shown as a tile on the homepage and admin page
 export default function Tile({
   href,
   icon,
@@ -23,17 +24,13 @@ export default function Tile({
   color,
   size,
 }: TileProps) {
-  return (
-    <Link
-      href={href}
-      className={`${styles.tile} ${size ? styles[size] : ""}`}
-      style={
-        {
-          "--tile-base": `var(--mantine-color-${color}-5)`,
-          "--tile-deep": `var(--mantine-color-${color}-9)`,
-        } as CSSProperties
-      }
-    >
+  const className = `${styles.tile} ${size ? styles[size] : ""}`;
+  const style = {
+    "--tile-base": `var(--mantine-color-${color}-5)`,
+    "--tile-deep": `var(--mantine-color-${color}-9)`,
+  } as CSSProperties;
+  const content = (
+    <>
       <span className={styles.icon} aria-hidden>
         {icon}
       </span>
@@ -43,6 +40,16 @@ export default function Tile({
           <span className={styles.description}>{description}</span>
         ) : null}
       </span>
+    </>
+  );
+
+  return href ? (
+    <Link href={href} className={className} style={style}>
+      {content}
     </Link>
+  ) : (
+    <button type="submit" className={className} style={style}>
+      {content}
+    </button>
   );
 }

@@ -3,6 +3,7 @@ import { pageMetadata } from "@/metadata";
 import Header from "@/components/header";
 import GamesCard from "@/components/gamescard";
 import layout from "@/styles/cardgame.module.css";
+import cards from "@/styles/cards.module.css";
 
 export const metadata = pageMetadata(
   "Games",
@@ -20,7 +21,11 @@ export default function Games() {
       <Header crumbs={crumbitems} title={<Title>Our games</Title>} />
 
       <Stack component="main" id="main-content" gap="md">
-        <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="sm">
+        <SimpleGrid
+          cols={{ base: 1, md: 2, lg: 3 }}
+          spacing="sm"
+          className={cards.fill}
+        >
           <GamesCard
             imagePath="/images/almo-border.png"
             title="Boom Boom Pirate"

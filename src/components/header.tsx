@@ -58,7 +58,10 @@ export default function Header({
   // becomes a home button like the others in the header
   // Native breadcrumbs are kept, as beforeunload can't stop a Next.js Link
   const onlyHome =
-    !nativeBreadcrumbs && crumbs?.length === 2 && crumbs[0].href === "/";
+    Boolean(title) &&
+    !nativeBreadcrumbs &&
+    crumbs?.length === 2 &&
+    crumbs[0].href === "/";
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", {
     getInitialValueInEffect: true,
