@@ -1155,6 +1155,8 @@ const ChopinLiszt = ({
           // The same orange as the site's links, which is also darker in the
           // light scheme so it keeps its contrast
           c="var(--mantine-color-anchor)"
+          // Mantine's orange hover fill leaves this text below 4.5:1
+          style={{ "--button-hover": "var(--mantine-color-default-hover)" }}
           leftSection={<IconPlus size={18} />}
           onClick={() => {
             openNameDialog(null);

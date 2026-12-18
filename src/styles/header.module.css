@@ -98,6 +98,21 @@
 }
 
 @media (max-width: 39.99em) and (orientation: portrait) {
+  /* Width is short, so the title takes all the sides leave, even if that puts
+     it a little off centre, and shrinks to keep game headings on one line */
+  .bar.withTitle {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 6px;
+  }
+
+  .title :global(.mantine-Group-root) {
+    gap: 6px;
+  }
+
+  .title :global(.mantine-Title-root[data-order]) {
+    --title-fz: clamp(1rem, 4.9vw, var(--mantine-h3-font-size)) !important;
+  }
+
   .bar .menu {
     display: flex;
   }
