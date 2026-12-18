@@ -1,4 +1,4 @@
-import { Stack, Title } from "@mantine/core";
+import { Title } from "@mantine/core";
 import { Metadata } from "next";
 import Header from "@/components/header";
 import Tile from "@/components/tile";
@@ -22,43 +22,41 @@ const crumbitems = [
 
 export default function Admin() {
   return (
-    <>
+    <div className={tiles.screen}>
       <Header crumbs={crumbitems} title={<Title>Admin</Title>} />
 
       <main id="main-content">
-        <Stack gap="lg">
-          <SignOutButton />
+        <div className={tiles.grid}>
+          <Tile
+            href="/admin/chopinliszt"
+            icon={<IconShoppingCart />}
+            title="Chopin Liszt"
+            color="yellow"
+            size="big"
+          />
+          <Tile
+            href="/admin/holidays"
+            icon={<IconBeach />}
+            title="Our holidays!"
+            color="blue"
+            size="wide"
+          />
+          <Tile
+            href="/admin/whiskyjournal/add"
+            icon={<IconGlass />}
+            title="Add new whisky"
+            color="orange"
+          />
+          <Tile
+            href="/admin/films/add"
+            icon={<IconMovie />}
+            title="Add new film"
+            color="violet"
+          />
+        </div>
 
-          <div className={tiles.grid}>
-            <Tile
-              href="/admin/chopinliszt"
-              icon={<IconShoppingCart />}
-              title="Chopin Liszt"
-              color="yellow"
-              size="big"
-            />
-            <Tile
-              href="/admin/holidays"
-              icon={<IconBeach />}
-              title="Our holidays!"
-              color="blue"
-              size="wide"
-            />
-            <Tile
-              href="/admin/whiskyjournal/add"
-              icon={<IconGlass />}
-              title="Add new whisky"
-              color="orange"
-            />
-            <Tile
-              href="/admin/films/add"
-              icon={<IconMovie />}
-              title="Add new film"
-              color="violet"
-            />
-          </div>
-        </Stack>
+        <SignOutButton />
       </main>
-    </>
+    </div>
   );
 }

@@ -24,7 +24,7 @@ const structuredData = {
 
 export default function Home() {
   return (
-    <>
+    <div className={tiles.screen}>
       <script type="application/ld+json">
         {JSON.stringify(structuredData)}
       </script>
@@ -39,7 +39,7 @@ export default function Home() {
             href="/games"
             icon={<IconDeviceGamepad2 />}
             title="View our games"
-            description="Cards, cow races, Uno and Irish Bingo"
+            description="Card games, cow races, Uno and Irish Bingo"
             color="yellow"
             size="big"
           />
@@ -47,7 +47,7 @@ export default function Home() {
             href="/whiskyjournal"
             icon={<IconGlass />}
             title="Cam's whisky journal"
-            description="Details, ratings and ponderings"
+            description="Tasty, very tasty and dangerously tasty"
             color="orange"
             size="tall"
           />
@@ -55,14 +55,14 @@ export default function Home() {
             href="/films"
             icon={<IconMovie />}
             title="Cam's film list"
-            description="Top 30 films and cult classics"
+            description="Top 30 films, plus classics recommended to Cam"
             color="violet"
           />
           <Tile
             href="/cocktails"
             icon={<IconGlassCocktail />}
             title="Cocktail time!"
-            description="Our recipes"
+            description="Cuba Libre doesn't count"
             color="pink"
           />
           <Tile
@@ -84,11 +84,11 @@ export default function Home() {
             href="/admin"
             icon={<IconPaperclip />}
             title="Admin stuff"
-            description="Sign in to manage"
+            description="Only for cool kids"
             color="gray"
           />
         </div>
       </main>
-    </>
+    </div>
   );
 }

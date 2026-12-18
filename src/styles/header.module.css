@@ -105,6 +105,12 @@
     column-gap: 6px;
   }
 
+  /* As wide as the menu button, so a title with nothing to its left, as on
+     the homepage, is still centred */
+  .withTitle > .left {
+    min-width: 2.75rem;
+  }
+
   .title :global(.mantine-Group-root) {
     gap: 6px;
   }
