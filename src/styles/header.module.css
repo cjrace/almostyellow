@@ -4,20 +4,24 @@
   margin-bottom: 20px;
 }
 
-/* Game pages put their h1 in the header, centred. On a narrow screen it gets
-   a row of its own under the buttons. Wider screens, and phones held sideways
-   whatever their width, share one row */
+/* A page's h1 shares one row with its back links and buttons at every width.
+   The two sides are equal where there is room, which centres the title; a long
+   title wraps within its own column rather than taking a row of its own */
 .bar.withTitle {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "back tools"
-    "title title";
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  grid-template-areas: "back title tools";
   align-items: center;
-  row-gap: 4px;
+  column-gap: var(--mantine-spacing-xs);
 }
 
-.withTitle > :first-child {
+.left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.withTitle > .left {
   grid-area: back;
 }
 
@@ -38,14 +42,13 @@
 }
 
 .title :global(.mantine-Title-root[data-order]) {
-  --title-fz: var(--mantine-h2-font-size) !important;
+  --title-fz: var(--mantine-h3-font-size) !important;
   --title-lh: 1.2 !important;
 }
 
-@media (min-width: 40em), (orientation: landscape) and (max-height: 500px) {
-  .bar.withTitle {
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: "back title tools";
+@media (min-width: 40em) {
+  .title :global(.mantine-Title-root[data-order]) {
+    --title-fz: var(--mantine-h2-font-size) !important;
   }
 }
 
@@ -95,11 +98,90 @@
 }
 
 @media (max-width: 39.99em) and (orientation: portrait) {
+  /* Width is short, so the title takes all the sides leave, even if that puts
+     it a little off centre, and shrinks to keep game headings on one line */
+  .bar.withTitle {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 6px;
+  }
+
+  /* As wide as the menu button, so a title with nothing to its left, as on
+     the homepage, is still centred */
+  .withTitle > .left {
+    min-width: 2.75rem;
+  }
+
+  .title :global(.mantine-Group-root) {
+    gap: 6px;
+  }
+
+  .title :global(.mantine-Title-root[data-order]) {
+    --title-fz: clamp(1rem, 4.9vw, var(--mantine-h3-font-size)) !important;
+  }
+
   .bar .menu {
     display: flex;
   }
 
   .bar .inlineTools {
     display: none;
+  }
+
+  /* The last breadcrumb names the page, which the title beside it already
+     does, so leave it and its separator out to give the title room */
+  .withTitle .left :global(.mantine-Breadcrumbs-breadcrumb:last-child),
+  .withTitle .left :global(.mantine-Breadcrumbs-separator:nth-last-child(2)) {
+    display: none;
+  }
+}
+
+/* The header's buttons: a grey outline and soft corner glow like the homepage
+   tiles, turning orange on hover and keyboard focus. */
+.control {
+  --control-accent: var(--mantine-color-anchor);
+  --control-glow: var(--mantine-color-gray-5);
+  border: 1.5px solid
+    color-mix(
+      in srgb,
+      var(--control-glow) 45%,
+      var(--mantine-color-default-border)
+    );
+  background:
+    radial-gradient(
+      circle at 20% 0%,
+      color-mix(in srgb, var(--control-glow) 22%, transparent),
+      transparent 70%
+    ),
+    var(--mantine-color-default);
+  color: var(--mantine-color-text);
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+
+  @mixin light {
+    --control-glow: var(--mantine-color-gray-7);
+  }
+}
+
+.control:hover,
+.control:focus-visible {
+  border-color: color-mix(
+    in srgb,
+    var(--control-accent) 60%,
+    var(--mantine-color-default-border)
+  );
+  background:
+    radial-gradient(
+      circle at 20% 0%,
+      color-mix(in srgb, var(--control-accent) 28%, transparent),
+      transparent 70%
+    ),
+    var(--mantine-color-default);
+  color: var(--control-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
   }
 }

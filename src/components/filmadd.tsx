@@ -6,7 +6,6 @@ import {
   Checkbox,
   Paper,
   Container,
-  Title,
   NumberInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
@@ -62,8 +61,6 @@ export const FilmAdd = () => {
 
   return (
     <Container size="lg" my={40}>
-      <Title>Add a new film to the jar</Title>
-
       <Paper>
         <form onSubmit={form.onSubmit(handleSubmit)}>
           <TextInput

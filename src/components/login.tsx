@@ -10,7 +10,6 @@ import {
   TextInput,
   PasswordInput,
   Paper,
-  Title,
   Container,
   Button,
 } from "@mantine/core";
@@ -94,8 +93,6 @@ export default function LoginForm({
 
   return (
     <Container size={420} my={40}>
-      <Title ta="center">Want to access the good stuff?</Title>
-
       <Paper>
         <form onSubmit={form.onSubmit(handleFormSubmit)}>
           <TextInput

@@ -1,4 +1,5 @@
 import WhiskyJournalEditServer from "@/components/whiskyjournaledit_server";
+import { Title } from "@mantine/core";
 import Header from "@/components/header";
 import { Metadata } from "next";
 
@@ -19,7 +20,11 @@ export default async function WhiskyJournalEditPage(props: {
 
   return (
     <>
-      <Header noCrumbs={true} whiskyJournal={true} />
+      <Header
+        noCrumbs={true}
+        whiskyJournal={true}
+        title={<Title>Edit Whisky</Title>}
+      />
       <main id="main-content">
         <WhiskyJournalEditServer params={{ id }} />
       </main>

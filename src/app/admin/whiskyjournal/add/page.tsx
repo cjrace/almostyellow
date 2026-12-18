@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import Header from "@/components/header";
-import { Container } from "@mantine/core";
+import { Container, Title } from "@mantine/core";
 import { WhiskyJournalAdd } from "@/components/whiskyjournaladd";
 import { connection } from "next/server";
 import { readWhiskySuggestions } from "@/services/whiskyjournal";
@@ -19,7 +19,11 @@ export default async function AddWhisky() {
 
   return (
     <>
-      <Header noCrumbs={true} whiskyJournal={true} />
+      <Header
+        noCrumbs={true}
+        whiskyJournal={true}
+        title={<Title>Add a new whisky</Title>}
+      />
 
       <main id="main-content">
         <Container size="lg">

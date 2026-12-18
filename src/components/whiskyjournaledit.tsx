@@ -5,7 +5,6 @@ import {
   Button,
   Paper,
   Container,
-  Title,
   Group,
   Modal,
   Stack,
@@ -93,8 +92,7 @@ export const WhiskyJournalEdit = ({
 
   return (
     <Container size="md" my={40}>
-      <Group justify="space-between">
-        <Title>Edit Whisky</Title>
+      <Group justify="flex-end">
         <Button
           color="red"
           onClick={() => {
