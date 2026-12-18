@@ -115,7 +115,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
         (badge?.height ?? 0) + 4,
       );
       await page
-        .getByRole("link", { name: "Play Irish Bingo!", exact: true })
+        .getByRole("link", { name: "Irish Bingo", exact: true })
         .click();
       await expect(confettiBadge(page)).toBeVisible();
       await expectClearOfBadge(

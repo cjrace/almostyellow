@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
-import { IconTextSize } from "@tabler/icons-react";
+import { IconArrowUpRight, IconTextSize } from "@tabler/icons-react";
 import Header from "@/components/header";
-import ButtonLink from "@/components/buttonlink";
 import { pageMetadata } from "@/metadata";
+import cards from "@/styles/cards.module.css";
 
 export const metadata = pageMetadata(
   "Tools",
@@ -12,24 +13,29 @@ export const metadata = pageMetadata(
 export default function ToolsPage() {
   return (
     <>
-      <Header noCrumbs homeOnly />
+      <Header noCrumbs homeOnly title={<Title>Tools</Title>} />
       <Stack component="main" id="main-content" gap="xl">
-        <Title>Tools</Title>
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg">
-          <Paper component="article" withBorder radius="md" p="lg">
+          <Paper
+            component="article"
+            withBorder
+            radius="md"
+            p="lg"
+            className={cards.card}
+          >
             <Stack align="flex-start">
               <IconTextSize size={32} aria-hidden />
               <Title order={2} size="h3">
-                Word and character counter
+                <Link href="/tools/word-counter" className={cards.link}>
+                  Word and character counter
+                </Link>
               </Title>
               <Text c="dimmed">
                 Count words and characters instantly, compare counting methods
                 and check highlighted text. Everything stays in your browser.
               </Text>
-              <ButtonLink href="/tools/word-counter" variant="default">
-                Open word counter
-              </ButtonLink>
             </Stack>
+            <IconArrowUpRight className={cards.arrow} aria-hidden />
           </Paper>
         </SimpleGrid>
       </Stack>

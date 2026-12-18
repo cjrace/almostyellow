@@ -1,7 +1,7 @@
 import DecisionMaker from "@/components/decisionmaker";
 import { pageMetadata } from "@/metadata";
 import Header from "@/components/header";
-import { Title, Space } from "@mantine/core";
+import { Title } from "@mantine/core";
 
 export const metadata = pageMetadata(
   "Decision Maker",
@@ -16,11 +16,9 @@ const crumbitems = [
 export default function DecisionMakerPage() {
   return (
     <>
-      <Header crumbs={crumbitems} />
+      <Header crumbs={crumbitems} title={<Title>The Decision Maker</Title>} />
 
       <main id="main-content">
-        <Title>The Decision Maker</Title>
-        <Space h="xl" />
         <DecisionMaker />
       </main>
     </>

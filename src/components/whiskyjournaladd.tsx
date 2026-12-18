@@ -5,7 +5,6 @@ import {
   Button,
   Paper,
   Container,
-  Title,
   NumberInput,
   Select,
   Rating,
@@ -78,8 +77,6 @@ export const WhiskyJournalAdd = ({
 
   return (
     <Container size="lg" my={40}>
-      <Title>Add a new whisky</Title>
-
       <Paper withBorder shadow="md" p={30} mt={30} radius="md">
         <form onSubmit={form.onSubmit(handleSubmit)}>
           <TextInput
