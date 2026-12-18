@@ -28,6 +28,7 @@ import {
 } from "@mantine/core";
 import {
   IconArrowDown,
+  IconArrowRight,
   IconArrowUp,
   IconDots,
   IconGripVertical,
@@ -59,6 +60,7 @@ import { signInWithCustomToken, signOut } from "firebase/auth";
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   onSnapshot,
   orderBy,
@@ -98,7 +100,8 @@ import {
 // up and Move down in the menu that tapping the handle opens, which needs no
 // dragging. A move only writes the moved item, with an order between its new
 // neighbours, unless there is no room between them, when the list's items
-// still to get are renumbered in one batch.
+// still to get are renumbered in one batch. The same menu moves the item to
+// the bottom of another list.
 
 export interface Item {
   id: string;
@@ -115,6 +118,12 @@ interface List {
   id: string;
   name: string;
   pending: boolean;
+}
+
+// A list an item can be moved to, with a null ID for the main list
+interface Destination {
+  id: string | null;
+  name: string;
 }
 
 interface StoredItem {
@@ -274,11 +283,12 @@ function moveMenuId(item: Item) {
   return `move-${item.id}`;
 }
 
-// An item still to get, with a handle to drag it unless it is the only one.
-// The row stays the same component either way, so an item added or ticked on
-// the other device does not rebuild it and drop keyboard focus. Tapping or clicking the
-// handle without moving it opens a menu to move it up or down instead, for
-// anyone who cannot drag (WCAG 2.5.7). A drag swallows the click it ends
+// An item still to get, with a handle unless it is the only one and there is
+// no other list to move it to. The row stays the same component either way, so
+// an item added or ticked on the other device does not rebuild it and drop
+// keyboard focus. Tapping or clicking the handle without moving it opens a menu
+// to move it to another list, or to move it up or down for anyone who cannot
+// drag (WCAG 2.5.7). A drag swallows the click it ends
 // with, and picking the item up from the keyboard stops the click, so neither
 // opens the menu.
 function SortableItemRow({
@@ -286,14 +296,18 @@ function SortableItemRow({
   index,
   count,
   reducedMotion,
+  destinations,
   onMove,
+  onMoveToList,
   ...rowProps
 }: {
   item: Item;
   index: number;
   count: number;
   reducedMotion: boolean;
+  destinations: Destination[];
   onMove: (to: number) => void;
+  onMoveToList: (to: Destination) => void;
   onCheck: (checked: boolean) => void;
   onDelete: () => void;
 }) {
@@ -310,7 +324,8 @@ function SortableItemRow({
     // Rows jump to their new places rather than slide
     ...(reducedMotion && { transition: null }),
   });
-  const canMove = count > 1;
+  const canReorder = count > 1;
+  const canMove = canReorder || destinations.length > 0;
   return (
     <div
       ref={setNodeRef}
@@ -357,25 +372,48 @@ function SortableItemRow({
                   <IconGripVertical />
                 </ActionIcon>
               </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item
-                  leftSection={<IconArrowUp size={16} />}
-                  disabled={index === 0}
-                  onClick={() => {
-                    onMove(index - 1);
-                  }}
-                >
-                  Move up
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconArrowDown size={16} />}
-                  disabled={index === count - 1}
-                  onClick={() => {
-                    onMove(index + 1);
-                  }}
-                >
-                  Move down
-                </Menu.Item>
+              {/* Scrolls once there are many lists, as a menu that runs off
+                the screen hides when the page scrolls to reach its end */}
+              <Menu.Dropdown
+                mah="min(20rem, 45dvh)"
+                style={{ overflowY: "auto" }}
+              >
+                {canReorder && (
+                  <>
+                    <Menu.Item
+                      leftSection={<IconArrowUp size={16} />}
+                      disabled={index === 0}
+                      onClick={() => {
+                        onMove(index - 1);
+                      }}
+                    >
+                      Move up
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<IconArrowDown size={16} />}
+                      disabled={index === count - 1}
+                      onClick={() => {
+                        onMove(index + 1);
+                      }}
+                    >
+                      Move down
+                    </Menu.Item>
+                  </>
+                )}
+                {canReorder && destinations.length > 0 && <Menu.Divider />}
+                {destinations.map((destination) => (
+                  <Menu.Item
+                    key={destination.id ?? ""}
+                    leftSection={<IconArrowRight size={16} />}
+                    maw="min(20rem, calc(100vw - 5rem))"
+                    style={{ overflowWrap: "anywhere" }}
+                    onClick={() => {
+                      onMoveToList(destination);
+                    }}
+                  >
+                    Move to {destination.name}
+                  </Menu.Item>
+                ))}
               </Menu.Dropdown>
             </Menu>
           )
@@ -406,22 +444,26 @@ function dragAnnouncements(items: Item[]): Announcements {
 }
 
 const DRAG_INSTRUCTIONS =
-  "Drag to move the item, or tap for Move up and Move down. With a keyboard, press space to pick it up, the up and down arrow keys to move it, then space to drop it, or escape to cancel.";
+  "Drag to move the item, or tap for Move up, Move down and moving it to another list. With a keyboard, press enter for the same options, or press space to pick it up, the up and down arrow keys to move it, then space to drop it, or escape to cancel.";
 
 // The items still to get, then the ticked ones under "Completed"
 function ItemList({
   name,
   items,
+  destinations,
   onCheck,
   onDelete,
   onMove,
+  onMoveToList,
   onClearCompleted,
 }: {
   name: string;
   items: Item[];
+  destinations: Destination[];
   onCheck: (item: Item, checked: boolean) => void;
   onDelete: (item: Item, listItems: Item[]) => void;
   onMove: (item: Item, shown: Item[], to: number, fromMenu: boolean) => void;
+  onMoveToList: (item: Item, listItems: Item[], to: Destination) => void;
   onClearCompleted: (checkedItems: Item[]) => void;
 }) {
   const uncheckedItems = items.filter((item) => !item.checked);
@@ -432,6 +474,12 @@ function ItemList({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
+      // Enter is left to open the handle's menu
+      keyboardCodes: {
+        start: ["Space"],
+        cancel: ["Escape"],
+        end: ["Space", "Enter", "Tab"],
+      },
       scrollBehavior: reducedMotion ? "auto" : "smooth",
     }),
   );
@@ -463,8 +511,12 @@ function ItemList({
                 index={index}
                 count={uncheckedItems.length}
                 reducedMotion={reducedMotion}
+                destinations={destinations}
                 onMove={(to) => {
                   onMove(item, uncheckedItems, to, true);
+                }}
+                onMoveToList={(to) => {
+                  onMoveToList(item, items, to);
                 }}
                 onCheck={(checked) => {
                   onCheck(item, checked);
@@ -764,8 +816,9 @@ const ChopinLiszt = ({
     }).catch(saveFailed);
   };
 
-  const removeItem = (item: Item, listItems: Item[]) => {
-    // Move to the next item down, or up at the end of the list
+  // Focus for when an item leaves its list: the next item down, or up at the
+  // end of the list
+  const focusAfterLeaving = (item: Item, listItems: Item[]) => {
     const shown = [
       ...listItems.filter((other) => !other.checked),
       ...listItems.filter((other) => other.checked),
@@ -776,8 +829,29 @@ const ChopinLiszt = ({
     focusAfterUpdateRef.current = nextItem
       ? itemCheckbox(nextItem.id)
       : listStart(item.listId);
+  };
+
+  const removeItem = (item: Item, listItems: Item[]) => {
+    focusAfterLeaving(item, listItems);
     const db = clientFirestore(firebaseConfig);
     deleteDoc(doc(db, COLLECTION, item.id)).catch(saveFailed);
+  };
+
+  // Moves an item to the bottom of another list
+  const moveToList = (item: Item, listItems: Item[], to: Destination) => {
+    if (!uid) return;
+    focusAfterLeaving(item, listItems);
+    const orders = (items ?? [])
+      .filter((other) => other.listId === to.id)
+      .map((other) => other.order + 1);
+    const db = clientFirestore(firebaseConfig);
+    updateDoc(doc(db, COLLECTION, item.id), {
+      listId: to.id ?? deleteField(),
+      order: Math.max(Date.now(), ...orders),
+      updatedAt: serverTimestamp(),
+      updatedBy: uid,
+    }).catch(saveFailed);
+    setMoveStatus(`Moved ${item.text} to ${to.name}.`);
   };
 
   // Moves an item among the items still to get, as shown. A move from the
@@ -975,6 +1049,10 @@ const ChopinLiszt = ({
   ];
 
   const mainItems = itemsOn(null);
+  const destinationsFrom = (listId: string | null): Destination[] =>
+    [{ id: null, name: MAIN_LIST_NAME }, ...lists].filter(
+      (list) => list.id !== listId,
+    );
 
   return (
     <>
@@ -1138,10 +1216,12 @@ const ChopinLiszt = ({
       <ItemList
         name={MAIN_LIST_NAME}
         items={mainItems}
+        destinations={destinationsFrom(null)}
         onCheck={setChecked}
         onDelete={removeItem}
         onClearCompleted={clearCompleted}
         onMove={moveItem}
+        onMoveToList={moveToList}
       />
 
       <Divider my="xl" />
@@ -1258,9 +1338,11 @@ const ChopinLiszt = ({
                   <ItemList
                     name={list.name}
                     items={listItems}
+                    destinations={destinationsFrom(list.id)}
                     onCheck={setChecked}
                     onDelete={removeItem}
                     onMove={moveItem}
+                    onMoveToList={moveToList}
                     onClearCompleted={clearCompleted}
                   />
                 </Accordion.Panel>

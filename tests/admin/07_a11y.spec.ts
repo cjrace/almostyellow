@@ -152,6 +152,9 @@ for (const scheme of schemes) {
       await expect(
         page.getByRole("menuitem", { name: "Move up" }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("menuitem", { name: "Move to Hardware" }),
+      ).toBeVisible();
       await expectNoUnexpectedAxeViolations(page);
       await page.keyboard.press("Escape");
       await expect(move).toBeFocused();
@@ -254,6 +257,8 @@ test(
       .getByRole("button", { name: "Add item(s) and close modal" })
       .click();
 
+    // Wait for the add dialog to give focus back, or it takes it from the box
+    await expect(page.locator("#add-items")).toBeFocused();
     const box = page.getByRole("checkbox", { name: first });
     await box.focus();
     await page.keyboard.press("Space");
