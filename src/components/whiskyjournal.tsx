@@ -12,9 +12,9 @@ import {
   ActionIcon,
 } from "@mantine/core";
 import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
+import { toCsv } from "@/whiskyjournal/csv";
 import { WhiskyCard } from "@/components/whiskycard";
 import BackToTop from "@/components/backtotop";
-import { toCsv } from "@/whiskyjournal/csv";
 
 export interface Whisky {
   last_edited: Date;
