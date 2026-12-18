@@ -78,6 +78,22 @@ for (const scheme of schemes) {
       }
     });
 
+    test("Whisky type help on the add form passes accessibility checks", async ({
+      page,
+    }) => {
+      await signIn(page);
+      await page.goto("/admin/whiskyjournal/add");
+      await page.getByRole("button", { name: "Add whisky" }).click();
+      await expect(page.getByText("Select a valid whisky type.")).toBeVisible();
+      await page.getByRole("combobox", { name: "Whisky type" }).click();
+      await page.getByRole("option", { name: "Rye", exact: true }).click();
+      await page
+        .getByRole("button", { name: "View all whisky type definitions" })
+        .click();
+      await expect(page.getByRole("term").first()).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+    });
+
     test("Whisky suggestions can be chosen by keyboard", async ({ page }) => {
       await signIn(page);
       await page.goto("/admin/whiskyjournal/add");
