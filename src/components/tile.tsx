@@ -6,7 +6,7 @@ interface TileProps {
   href: string;
   icon: ReactNode;
   title: string;
-  description: string;
+  description?: string;
   // A Mantine colour name, such as "yellow", used for the outline and icon
   color: string;
   // How much of the grid it fills: "big" is a 2 by 2 block, "tall" is two
@@ -39,7 +39,9 @@ export default function Tile({
       </span>
       <span className={styles.text}>
         <span className={styles.title}>{title}</span>
-        <span className={styles.description}>{description}</span>
+        {description ? (
+          <span className={styles.description}>{description}</span>
+        ) : null}
       </span>
     </Link>
   );

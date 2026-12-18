@@ -34,7 +34,6 @@ export default function Admin() {
               href="/admin/chopinliszt"
               icon={<IconShoppingCart />}
               title="Chopin Liszt"
-              description="Shared shopping lists"
               color="yellow"
               size="big"
             />
@@ -42,7 +41,6 @@ export default function Admin() {
               href="/admin/holidays"
               icon={<IconBeach />}
               title="Our holidays!"
-              description="Trips and plans"
               color="blue"
               size="wide"
             />
@@ -50,14 +48,12 @@ export default function Admin() {
               href="/admin/whiskyjournal/add"
               icon={<IconGlass />}
               title="Add new whisky"
-              description="Log a tasting"
               color="orange"
             />
             <Tile
               href="/admin/films/add"
               icon={<IconMovie />}
               title="Add new film"
-              description="Add to the list"
               color="violet"
             />
           </div>

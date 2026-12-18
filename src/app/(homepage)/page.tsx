@@ -39,7 +39,7 @@ export default function Home() {
             href="/games"
             icon={<IconDeviceGamepad2 />}
             title="View our games"
-            description="Cards, races, Uno and a quiz buzzer"
+            description="Cards, cow races, Uno and Irish Bingo"
             color="yellow"
             size="big"
           />
@@ -55,7 +55,7 @@ export default function Home() {
             href="/films"
             icon={<IconMovie />}
             title="Cam's film list"
-            description="Films to watch"
+            description="Top 30 films and cult classics"
             color="violet"
           />
           <Tile

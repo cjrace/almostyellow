@@ -54,6 +54,11 @@ export default function Header({
   homeOnly = false,
   title,
 }: HeaderProps) {
+  // A trail of just Home and this page says nothing the title doesn't, so it
+  // becomes a home button like the others in the header
+  // Native breadcrumbs are kept, as beforeunload can't stop a Next.js Link
+  const onlyHome =
+    !nativeBreadcrumbs && crumbs?.length === 2 && crumbs[0].href === "/";
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", {
     getInitialValueInEffect: true,
@@ -66,7 +71,7 @@ export default function Header({
         className={`${styles.bar} ${title ? styles.withTitle : ""}`}
       >
         <div className={styles.left}>
-          {!noCrumbs && (
+          {!noCrumbs && !onlyHome && (
             <Group>
               <Breadcrumbs>
                 {crumbs?.map((item) =>
@@ -85,7 +90,7 @@ export default function Header({
             </Group>
           )}
 
-          {homeOnly && (
+          {(homeOnly || onlyHome) && (
             <Tooltip label="Back to our homepage" openDelay={250}>
               <ActionIcon
                 variant="default"
@@ -94,9 +99,7 @@ export default function Header({
                 href="/"
                 size="xl"
                 aria-label="Back to our homepage"
-                style={{ width: 70 }}
               >
-                <IconChevronLeft />
                 <IconHome />
               </ActionIcon>
             </Tooltip>
