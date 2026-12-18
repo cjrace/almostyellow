@@ -96,6 +96,8 @@ test.describe("A visitor to the whisky journal", () => {
     expect(rows[0]).toContain("Last Edited");
     for (const whisky of whiskies) {
       expect(rows.some((row) => row.includes(whisky.id))).toBe(true);
+      // Quoted, with quotes doubled
+      expect(csv).toContain(`"${whisky.notes.replaceAll('"', '""')}"`);
     }
   });
 });
