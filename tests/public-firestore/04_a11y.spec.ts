@@ -163,6 +163,23 @@ for (const scheme of schemes) {
       });
     }
 
+    test("Whisky type guide and definition pass accessibility checks", async ({
+      page,
+    }) => {
+      await page.goto("/whiskyjournal");
+      await page
+        .getByRole("button", { name: "What do the whisky types mean?" })
+        .click();
+      await expect(page.getByRole("term").first()).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+      await page
+        .getByRole("button", { name: "Blend, whisky type definition" })
+        .first()
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+    });
+
     test("Cow race setup, track and results pass accessibility checks", async ({
       page,
     }) => {

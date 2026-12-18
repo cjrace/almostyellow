@@ -24,6 +24,7 @@ import {
 } from "@tabler/icons-react";
 import { WhiskyCard } from "@/components/whiskycard";
 import BackToTop from "@/components/backtotop";
+import { WhiskyTypeGuide } from "@/components/whiskytypeguide";
 import { WhiskyPricingScale, WhiskyRatingScale } from "./whiskyscoringscales";
 
 export interface Whisky {
@@ -140,7 +141,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
       "Distillery",
       "Country/Region",
       "Age",
-      "Grain",
+      "Whisky type",
       "ABV",
       "Rating",
       "Price",
@@ -262,8 +263,8 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
           <Accordion.Panel>
             <Group mb="md">
               <Select
-                label="Grain"
-                placeholder="Select grain"
+                label="Whisky type"
+                placeholder="Select whisky type"
                 data={grainOptions}
                 value={grainFilter}
                 onChange={setGrainFilter}
@@ -355,6 +356,8 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
           Download CSV
         </Button>
       </Group>
+
+      <WhiskyTypeGuide title="What do the whisky types mean?" />
 
       {/* Read out as the search or filters change the results */}
       <Text m="sm" role="status">

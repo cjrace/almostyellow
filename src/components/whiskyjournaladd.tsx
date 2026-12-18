@@ -7,13 +7,14 @@ import {
   Container,
   Title,
   NumberInput,
-  Select,
   Rating,
   Stack,
   Text,
   Textarea,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { WhiskyTypeField } from "@/components/whiskytypefield";
+import { validateWhiskyType } from "@/whiskyjournal/whiskytypes";
 import { WhiskySuggestInput } from "@/components/whiskysuggestinput";
 import type { WhiskySuggestions } from "@/whiskyjournal/suggestions";
 import { IconTaxPound } from "@tabler/icons-react";
@@ -55,10 +56,7 @@ export const WhiskyJournalAdd = ({
         Number.isInteger(value) && value >= 0 && value <= 100
           ? null
           : "Age must be a whole number from 0 to 100",
-      grain: (value) =>
-        ["Single malt", "Rye", "Bourbon", "Blend"].includes(value)
-          ? null
-          : "Grain must be one of 'Single malt', 'Rye', 'Bourbon', or 'Blend'",
+      grain: validateWhiskyType,
       abv: (value) =>
         value > 0 && value <= 100
           ? null
@@ -112,14 +110,7 @@ export const WhiskyJournalAdd = ({
             {...form.getInputProps("age")}
             withAsterisk
           />
-          <Select
-            mb="lg"
-            label="Grain"
-            placeholder="Select grain"
-            data={["Single malt", "Rye", "Bourbon", "Blend"]}
-            {...form.getInputProps("grain")}
-            withAsterisk
-          />
+          <WhiskyTypeField {...form.getInputProps("grain")} />
 
           <NumberInput
             mb="lg"
