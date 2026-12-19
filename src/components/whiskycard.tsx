@@ -8,9 +8,9 @@ import {
   Group,
   ActionIcon,
 } from "@mantine/core";
-import { PiGrains } from "react-icons/pi";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import Link from "next/link";
+import { WhiskyTypeBadge } from "@/components/whiskytypebadge";
 import {
   IconBarrel,
   IconBuildingFactory,
@@ -71,9 +71,7 @@ export const WhiskyCard: React.FC<Whisky> = ({
       </Group>
 
       <Group mt="md">
-        <Badge variant="default" size="lg" leftSection={<PiGrains />}>
-          {grain}
-        </Badge>
+        <WhiskyTypeBadge type={grain} />
         <Badge variant="default" size="lg" leftSection="ABV:">
           {abv}%
         </Badge>

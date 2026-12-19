@@ -127,7 +127,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
       "Distillery",
       "Country/Region",
       "Age",
-      "Grain",
+      "Whisky type",
       "ABV",
       "Rating",
       "Price",
@@ -180,8 +180,8 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
           <Accordion.Panel>
             <Group mb="md">
               <Select
-                label="Grain"
-                placeholder="Select grain"
+                label="Whisky type"
+                placeholder="Select whisky type"
                 data={grainOptions}
                 value={grainFilter}
                 onChange={setGrainFilter}

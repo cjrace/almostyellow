@@ -151,8 +151,8 @@ for (const scheme of schemes) {
       },
       {
         path: "/whiskyjournal",
-        button: "Open modal detailing whisky rating scales",
-        dialog: "Whisky rating scales",
+        button: "Open modal about the ratings and whisky types",
+        dialog: "About the ratings and types",
       },
     ]) {
       test(`${dialog} dialog passes accessibility checks`, async ({ page }) => {
@@ -162,6 +162,18 @@ for (const scheme of schemes) {
         await expectNoUnexpectedAxeViolations(page);
       });
     }
+
+    test("Whisky type definition passes accessibility checks", async ({
+      page,
+    }) => {
+      await page.goto("/whiskyjournal");
+      await page
+        .getByRole("button", { name: "Blend, whisky type definition" })
+        .first()
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+    });
 
     test("Cow race setup, track and results pass accessibility checks", async ({
       page,
