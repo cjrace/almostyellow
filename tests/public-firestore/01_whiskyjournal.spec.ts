@@ -164,6 +164,30 @@ test.describe("A visitor to the whisky journal", () => {
     await expect(page.getByRole("status")).toHaveText(String(results));
   });
 
+  test("sees a whisky type's definition centred on a phone @phone", async ({
+    page,
+  }) => {
+    await page.goto("/whiskyjournal");
+    await page
+      .getByRole("button", { name: /whisky type definition$/ })
+      .first()
+      .click();
+    const popover = page.getByRole("dialog");
+    await expect(popover).toBeVisible();
+
+    // The same gap either side, give or take rounding
+    await expect
+      .poll(() =>
+        popover.evaluate((element) => {
+          const { left, right } = element.getBoundingClientRect();
+          return Math.abs(
+            left - (document.documentElement.clientWidth - right),
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+  });
+
   test("can download the journal as a CSV", async ({ page }) => {
     await page.goto("/whiskyjournal");
     const [download] = await Promise.all([
