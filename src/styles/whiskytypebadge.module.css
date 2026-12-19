@@ -12,3 +12,13 @@
     outline-offset: 2px;
   }
 }
+
+/* On a phone, fill the screen less a margin each side, so it sits centred
+   wherever the badge is */
+.dropdown {
+  --popover-width: calc(100% - 2rem);
+
+  @mixin larger-than $mantine-breakpoint-sm {
+    --popover-width: rem(280px);
+  }
+}
