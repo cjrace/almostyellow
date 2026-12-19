@@ -167,6 +167,9 @@ for (const scheme of schemes) {
       await expect(
         page.getByRole("menuitem", { name: "Move up" }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("menuitem", { name: "Move to Hardware" }),
+      ).toBeVisible();
       await expectNoUnexpectedAxeViolations(page);
       await page.keyboard.press("Escape");
       await expect(move).toBeFocused();

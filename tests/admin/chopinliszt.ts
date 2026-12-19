@@ -80,6 +80,18 @@ export function item(page: Page, text: string) {
   return page.getByRole("checkbox", { name: text, exact: true });
 }
 
+// The given items, in the order the page shows them
+export async function shownOrder(page: Page, texts: string[]) {
+  const labels = await page
+    .getByRole("checkbox")
+    .evaluateAll((boxes) =>
+      boxes.map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? "",
+      ),
+    );
+  return labels.filter((label) => texts.includes(label));
+}
+
 // The button that opens and closes an extra list. Its name starts with the
 // list's name and goes on to say how many items are left to get.
 export function listHeading(page: Page, name: string) {

@@ -15,6 +15,7 @@ import {
   openBothLists,
   openList,
   savedItem,
+  shownOrder,
   startList,
   SYNC,
   uniqueName,
@@ -43,11 +44,13 @@ import {
 //   on the main list. Deleting a list asks first, and deletes its items. An
 //   item added offline to a list deleted meanwhile is dropped, and the add
 //   dialog says when its list has been deleted on the other device.
+// - An item's handle opens a menu that can move it to another list. The other
+//   phone sees it move, and the menu stays open if the handle scrolls out of
+//   view.
 //
 // 05_chopinliszt_order.spec.ts covers putting items in a different order.
-// Syncing doesn't depend on the size of the screen, so playwright.config.ts
-// leaves this file out of Mobile Chrome.
-//
+// This file runs once per browser engine. The menu scrolling test sets its
+// own viewport.
 
 // Signs in twice per test, which takes longer than the default allows
 test.beforeEach(() => {
@@ -537,19 +540,110 @@ test("Focus stays on an item when another is added on the other device", async (
   await openBothLists(page, bobPage);
   await createList(page, aisle);
   await addItemsToList(page, aisle, bread);
+  // The only item on its list still has a handle, to move it to another list
   const handle = page.getByRole("button", { name: `Move ${bread}` });
-  await expect(handle).toBeHidden();
+  await expect(handle).toBeVisible();
+  await expect(handle).toHaveAccessibleDescription(
+    "Tap, or press enter, to move the item to another list.",
+  );
   // The add dialog gives focus back to its button once it has closed
   await expect(page.locator("#add-items")).toBeFocused();
   await item(page, bread).focus();
 
   await expandList(bobPage, aisle);
   await addItemsToList(bobPage, aisle, cheese);
-  await expect(handle).toBeVisible();
+  await expect(item(page, cheese)).toBeVisible();
+  await expect(handle).toHaveAccessibleDescription(
+    /Move up, Move down and moving it to another list/,
+  );
   await expect(item(page, bread)).toBeFocused();
 
   // And when it is the only one left again
   await item(bobPage, cheese).click();
-  await expect(handle).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: `Move ${cheese}` }),
+  ).toBeHidden();
   await expect(item(page, bread)).toBeFocused();
+});
+
+test("An item can be moved to another list and the other device sees it move", async ({
+  page,
+  bobPage,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread, cheese);
+  // The add dialog gives focus back to its button once it has closed, which
+  // would close a menu opened before then
+  await expect(page.locator("#add-items")).toBeFocused();
+  await expandList(bobPage, aisle);
+  await expect(item(bobPage, bread)).toBeVisible();
+  const id = await item(page, bread).getAttribute("id");
+
+  await test.step("When Alice moves an item to the main list, Bob sees it there", async () => {
+    await page.getByRole("button", { name: `Move ${bread}` }).click();
+    await page.getByRole("menuitem", { name: "Move to Food shop" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Moved" }),
+    ).toHaveText(`Moved ${bread} to Food shop.`);
+    // Focus goes to the item left behind
+    await expect(item(page, cheese)).toBeFocused();
+    await expect
+      .poll(async () => {
+        const saved = await savedItem(id);
+        return saved !== null && !Object.hasOwn(saved, "listId");
+      }, SYNC)
+      .toBe(true);
+    await expect(listHeading(bobPage, aisle)).toContainText("1 to get");
+    await expect(item(bobPage, bread)).toBeVisible();
+  });
+
+  await test.step("When Bob moves it back, Alice sees it at the bottom of the list", async () => {
+    // From the keyboard, where Enter opens the menu
+    await bobPage.getByRole("button", { name: `Move ${bread}` }).focus();
+    await bobPage.keyboard.press("Enter");
+    const destination = bobPage.getByRole("menuitem", {
+      name: `Move to ${aisle}`,
+      exact: true,
+    });
+    // The menu focuses its first option as it opens, so wait for that first
+    await expect(bobPage.locator('[role="menuitem"]:focus')).toHaveCount(1);
+    await destination.focus();
+    await expect(destination).toBeFocused();
+    await bobPage.keyboard.press("Enter");
+    await expect
+      .poll(() => shownOrder(page, [bread, cheese]))
+      .toEqual([cheese, bread]);
+    await expect(listHeading(page, aisle)).toContainText("2 to get");
+  });
+});
+
+test("The menu stays open when its handle scrolls off the screen", async ({
+  page,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  // Short enough that the top of the page leaves the new list out of sight
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openList(page);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread);
+  // The add dialog gives focus back to its button once it has closed
+  await expect(page.locator("#add-items")).toBeFocused();
+
+  const handle = page.getByRole("button", { name: `Move ${bread}` });
+  await handle.click();
+  const option = page.getByRole("menuitem", { name: "Move to Food shop" });
+  await expect(option).toBeVisible();
+  // Moving through a long menu with the arrow keys can scroll this far
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect(handle).not.toBeInViewport();
+  // The menu would hide a moment after the scroll, not at once
+  await page.waitForTimeout(500);
+  await expect(option).toBeVisible();
 });

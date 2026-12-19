@@ -8,6 +8,7 @@ import {
   openBothLists,
   openList,
   savedItem,
+  shownOrder,
   SYNC,
   test,
   uniqueName,
@@ -25,18 +26,6 @@ import {
 test.beforeEach(() => {
   test.slow();
 });
-
-// The given items, in the order the page shows them
-async function shownOrder(page: Page, texts: string[]) {
-  const labels = await page
-    .getByRole("checkbox")
-    .evaluateAll((boxes) =>
-      boxes.map(
-        (box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? "",
-      ),
-    );
-  return labels.filter((label) => texts.includes(label));
-}
 
 // How far below the list's heading each of the given items is, counting where
 // a drag or an animation has moved it to. Measured from the heading, as other
