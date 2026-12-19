@@ -7,21 +7,14 @@ import {
   progressAt,
   steppedProgress,
 } from "@/cowrace/race";
-
-// A repeatable stand-in for Math.random
-function seeded(seed: number) {
-  return () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-}
+import { seededRandom } from "../random";
 
 describe("planRace", () => {
   for (const cows of [2, 5, 10]) {
     for (const duration of ["short", "medium", "long"] as const) {
       it(`gives ${String(cows)} cows distinct finish times near the ${duration} length`, () => {
         for (let seed = 1; seed <= 25; seed++) {
-          const plan = planRace(cows, duration, seeded(seed));
+          const plan = planRace(cows, duration, seededRandom(seed));
           const length = DURATIONS[duration].seconds;
           expect(plan.finishTimes).toHaveLength(cows);
           expect(new Set(plan.finishTimes).size).toBe(cows);
@@ -48,7 +41,7 @@ describe("planRace", () => {
 });
 
 describe("progressAt", () => {
-  const plan = planRace(6, "medium", seeded(7));
+  const plan = planRace(6, "medium", seededRandom(7));
 
   it("starts at the start line and never goes back", () => {
     for (let cow = 0; cow < 6; cow++) {
@@ -74,7 +67,7 @@ describe("progressAt", () => {
 });
 
 describe("results", () => {
-  const plan = planRace(8, "short", seeded(3));
+  const plan = planRace(8, "short", seededRandom(3));
 
   it("lists the cows from the earliest finish to the latest", () => {
     const order = finishingOrder(plan);

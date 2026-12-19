@@ -1,5 +1,5 @@
 import { test, expect, request, type Page } from "../playwright";
-import { getCredentials } from "./helpers";
+import { signIn } from "./helpers";
 import { BASE_URL } from "../ports.mts";
 
 // Server actions are plain POSTs, so anyone can send one without going through
@@ -11,14 +11,7 @@ import { BASE_URL } from "../ports.mts";
 const TOKEN = /eyJ[\w-]+\.eyJ/;
 
 async function captureTokenAction(page: Page) {
-  const { email, password } = getCredentials();
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}/admin/chopinliszt`);
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await Promise.all([
-    page.waitForURL("/admin/chopinliszt", { timeout: 15_000 }),
-    page.getByRole("button", { name: "Log in" }).click(),
-  ]);
+  await signIn(page, { to: "/admin/chopinliszt" });
 
   // Signing in is a server action too, so load the page afresh to catch only
   // the one that asks for a token

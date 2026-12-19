@@ -1,18 +1,17 @@
 import {
   test as base,
   expect,
-  waitsForHydration,
+  openSecondDevice,
   type Page,
 } from "../playwright";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
-import { assertEmulatorEnvironment } from "../firebase/guard";
+import { database } from "../firebase/admin";
+import { expectNoSidewaysScroll } from "../layout";
 import { expectNoUnexpectedAxeViolations, schemes, useScheme } from "../axe";
 import { mockConfetti } from "../confetti";
 import { signIn } from "./helpers";
+import { createRoom, joinAsHost, joinFromLink } from "./unoroom";
 import type { RoundState } from "../../src/unogame/engine/round";
 import { canPlayOn, type Card } from "../../src/unogame/engine/cards";
-import { BASE_URL } from "../ports.mts";
 
 // Cam hosts and plays on the page under test, and Laura joins from a second
 // browser, as on two phones. The cards are dealt at random, so the test only
@@ -25,32 +24,21 @@ const test = base.extend<{ guestPage: Page; thirdPage: Page }>({
     await use(page);
   },
   guestPage: async ({ browser }, use) => {
-    const context = await browser.newContext({
-      baseURL: `${BASE_URL}/`,
-    });
-    const page = waitsForHydration(await context.newPage());
+    const page = await openSecondDevice(browser);
     await mockConfetti(page);
     await use(page);
-    await context.close();
+    await page.context().close();
   },
   thirdPage: async ({ browser }, use) => {
-    const context = await browser.newContext({
-      baseURL: `${BASE_URL}/`,
-    });
-    const page = waitsForHydration(await context.newPage());
+    const page = await openSecondDevice(browser);
     await mockConfetti(page);
     await use(page);
-    await context.close();
+    await page.context().close();
   },
 });
 
 // Corners of overlapping cards are the parts that always show
 const CORNER = { x: 8, y: 8 };
-
-function database() {
-  const { projectId } = assertEmulatorEnvironment();
-  return getFirestore(getApps()[0] ?? initializeApp({ projectId }));
-}
 
 // Leaves whoever is to play on one number card that matches the colour in
 // play, in the server's record and in their published hand
@@ -112,15 +100,6 @@ async function whoseTurn(pages: Page[]) {
   return found;
 }
 
-async function expectNoSidewaysScroll(page: Page) {
-  const overflow = await page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-}
-
 async function playRound(
   page: Page,
   guest: Page,
@@ -130,18 +109,10 @@ async function playRound(
 
   await test.step("Given a host has made a room", async () => {
     await signIn(page);
-    await page.goto("/games/uno");
-    await page.getByRole("button", { name: "Create a room" }).click();
-    const heading = page.getByRole("button", { name: /^Room \w{4}, options$/ });
-    await expect(heading).toBeVisible();
-    code = (await heading.innerText()).slice(5);
+    code = await createRoom(page);
     expect(code).toMatch(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
     await checkAccessibility?.(page);
-    await page.getByLabel("Your player name").fill("Cam");
-    await page.getByRole("button", { name: "Join as a player" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Waiting to start" }),
-    ).toBeVisible();
+    await joinAsHost(page);
     await expect(
       page.getByRole("button", { name: "Start the round" }),
     ).toBeDisabled();
@@ -150,16 +121,9 @@ async function playRound(
   });
 
   await test.step("When a guest joins from the link", async () => {
-    await guest.goto(`/games/uno?room=${code}`);
-    await expect(
-      guest.getByRole("heading", { name: `Join room ${code}` }),
-    ).toBeVisible();
-    await checkAccessibility?.(guest);
-    await guest.getByLabel("Your name", { exact: true }).fill("Laura");
-    await guest.getByRole("button", { name: "Join room" }).click();
-    await expect(
-      guest.getByRole("heading", { name: "Waiting to start" }),
-    ).toBeVisible();
+    await joinFromLink(guest, code, "Laura", async () => {
+      await checkAccessibility?.(guest);
+    });
     await expect(
       guest.getByText("Waiting for the host to start the round."),
     ).toBeVisible();
@@ -291,26 +255,10 @@ test.describe("Playing Uno online", { tag: "@no-android" }, () => {
 
     await test.step("Given three players have started a round", async () => {
       await signIn(page);
-      await page.goto("/games/uno");
-      await page.getByRole("button", { name: "Create a room" }).click();
-      const heading = page.getByRole("button", {
-        name: /^Room \w{4}, options$/,
-      });
-      await expect(heading).toBeVisible();
-      code = (await heading.innerText()).slice(5);
-      await page.getByLabel("Your player name").fill("Cam");
-      await page.getByRole("button", { name: "Join as a player" }).click();
-      for (const [view, name] of [
-        [guestPage, "Laura"],
-        [thirdPage, "Sam"],
-      ] as const) {
-        await view.goto(`/games/uno?room=${code}`);
-        await view.getByLabel("Your name", { exact: true }).fill(name);
-        await view.getByRole("button", { name: "Join room" }).click();
-        await expect(
-          view.getByRole("heading", { name: "Waiting to start" }),
-        ).toBeVisible();
-      }
+      code = await createRoom(page);
+      await joinAsHost(page);
+      await joinFromLink(guestPage, code, "Laura");
+      await joinFromLink(thirdPage, code, "Sam");
       await expect(
         page.getByRole("list", { name: "Players" }).getByRole("listitem"),
       ).toHaveCount(3);
@@ -403,17 +351,8 @@ test.describe("Playing Uno online", { tag: "@no-android" }, () => {
   test("A reload keeps the guest's seat", async ({ page, guestPage }) => {
     test.slow();
     await signIn(page);
-    await page.goto("/games/uno");
-    await page.getByRole("button", { name: "Create a room" }).click();
-    const heading = page.getByRole("button", { name: /^Room \w{4}, options$/ });
-    await expect(heading).toBeVisible();
-    const code = (await heading.innerText()).slice(5);
-    await guestPage.goto(`/games/uno?room=${code}`);
-    await guestPage.getByLabel("Your name", { exact: true }).fill("Laura");
-    await guestPage.getByRole("button", { name: "Join room" }).click();
-    await expect(
-      guestPage.getByRole("heading", { name: "Waiting to start" }),
-    ).toBeVisible();
+    const code = await createRoom(page);
+    await joinFromLink(guestPage, code);
     await guestPage.reload();
     await expect(guestPage.getByText(code, { exact: true })).toBeVisible();
     await expect(

@@ -1,4 +1,5 @@
 import { test, expect } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 
 test('The homepage shows the "Almost Yellow" title', async ({ page }) => {
   await page.goto("/");
@@ -68,10 +69,6 @@ test.describe("A visitor on the homepage", () => {
     });
     expect(empty).toBe(0);
 
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysScroll(page);
   });
 });

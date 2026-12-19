@@ -6,16 +6,24 @@ import { BASE_URL } from "./tests/ports.mts";
 
 /* Vitest has separate runners for unit and Firebase tests. */
 const vitestTests = ["unit/**", "firebase/**"];
-/* Uno scoring changes one shared scoreboard, and SEO is browser-independent,
-   so only desktop Chrome runs them. Each project's testIgnore replaces the
-   top-level one, hence vitestTests. */
-const sharedScoreboard = [
+/* Only desktop Chrome runs these: Uno scoring changes one shared scoreboard,
+   SEO and replayed server actions don't depend on the browser, and service
+   workers can only be inspected in Chromium. Each project's testIgnore
+   replaces the top-level one, hence vitestTests. */
+const desktopOnly = [
   ...vitestTests,
+  "**/admin/03_server_actions.spec.ts",
   "**/admin/07_uno.spec.ts",
   "**/public/06_seo.spec.ts",
+  "**/public/06_uno_offline.spec.ts",
 ];
-/* Service-worker evaluation needs Chromium. */
-const serviceWorker = [...sharedScoreboard, "**/public/06_uno_offline.spec.ts"];
+/* These don't depend on the size of the screen, so desktop Chrome covers
+   Chromium and Mobile Safari covers WebKit. */
+const onePerEngine = [
+  "**/admin/01_login_redirect.spec.ts",
+  "**/admin/02_auth_failures.spec.ts",
+  "**/admin/04_chopinliszt_sync.spec.ts",
+];
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -68,7 +76,7 @@ export default defineConfig({
       use: {
         ...devices["Pixel 9"],
       },
-      testIgnore: sharedScoreboard,
+      testIgnore: [...desktopOnly, ...onePerEngine],
       grepInvert: /@desktop|@no-android/,
     },
     {
@@ -86,7 +94,7 @@ export default defineConfig({
       use: {
         ...devices["iPhone 17"],
       },
-      testIgnore: serviceWorker,
+      testIgnore: desktopOnly,
       grepInvert: /@desktop/,
     },
   ],

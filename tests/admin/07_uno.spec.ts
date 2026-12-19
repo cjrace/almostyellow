@@ -1,31 +1,35 @@
 import {
   test,
   expect,
+  openSecondDevice,
   waitsForHydration,
   devices,
+  type Browser,
   type Page,
 } from "../playwright";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
-import { assertEmulatorEnvironment } from "../firebase/guard";
-import { getCredentials, getSecondCredentials } from "./helpers";
+import { database } from "../firebase/admin";
+import { getSecondCredentials, signIn as signInTo } from "./helpers";
+import { createRoom, joinAsHost, joinFromLink } from "./unoroom";
 import type { LocalData } from "../../src/uno/storage";
 import { expectNoUnexpectedAxeViolations, schemes, useScheme } from "../axe";
 import { expectClearOfBadge, mockConfetti, showConfetti } from "../confetti";
-import { BASE_URL } from "../ports.mts";
 
 const SYNC = { timeout: 30_000 };
-async function signIn(page: Page, credentials = getCredentials()) {
-  await page.goto("/admin/login?callbackUrl=/games/uno-tracker");
-  await page
-    .getByPlaceholder("e.g. simply@thebest.co.uk")
-    .fill(credentials.email);
-  await page.getByPlaceholder("Enter password").fill(credentials.password);
-  await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL("**/games/uno-tracker");
+const TRACKER = "/games/uno-tracker";
+async function signIn(page: Page) {
+  await signInTo(page, { to: TRACKER });
   await expect(
     page.getByRole("button", { name: "Start new game" }),
   ).toBeEnabled(SYNC);
+}
+// Laura's phone, joining a game that has already started
+async function joinOnSecondDevice(browser: Browser) {
+  const page = await openSecondDevice(browser);
+  await signInTo(page, { to: TRACKER, as: getSecondCredentials() });
+  await expect(
+    page.getByRole("button", { name: "Add a round for Laura" }),
+  ).toBeEnabled(SYNC);
+  return page;
 }
 // The segmented control hides its radio inputs, so press the visible label
 async function openTab(page: Page, name: "Tracker" | "Statistics" | "History") {
@@ -86,8 +90,7 @@ test.describe("Uno durable scoring", () => {
   // Chrome only and its scenarios run one after another.
   test.describe.configure({ mode: "default" });
   test.beforeEach(async () => {
-    const { projectId } = assertEmulatorEnvironment();
-    const db = getFirestore(getApps()[0] ?? initializeApp({ projectId }));
+    const db = database();
     for (const name of ["uno", "unoGames", "unoLeases"])
       await db.recursiveDelete(db.collection(name));
   });
@@ -207,21 +210,8 @@ test.describe("Uno durable scoring", () => {
     });
     const { bob, bobContext } =
       await test.step("Given Laura is signed in on a second device", async () => {
-        const bobContext = await browser.newContext({
-          baseURL: test.info().project.use.baseURL,
-        });
-        const bob = waitsForHydration(await bobContext.newPage());
-        await bob.goto("/admin/login?callbackUrl=/games/uno-tracker");
-        const credentials = getSecondCredentials();
-        await bob
-          .getByPlaceholder("e.g. simply@thebest.co.uk")
-          .fill(credentials.email);
-        await bob.getByPlaceholder("Enter password").fill(credentials.password);
-        await bob.getByRole("button", { name: "Log in", exact: true }).click();
-        await bob.waitForURL("**/games/uno-tracker");
-        await expect(
-          bob.getByRole("button", { name: "Add a round for Laura" }),
-        ).toBeEnabled(SYNC);
+        const bob = await joinOnSecondDevice(browser);
+        const bobContext = bob.context();
         return { bob, bobContext };
       });
     const legacyEventIds =
@@ -512,21 +502,8 @@ test.describe("Uno durable scoring", () => {
     await signIn(page);
     await start(page);
     await idle(page);
-    const otherContext = await browser.newContext({
-      baseURL: test.info().project.use.baseURL,
-    });
-    const other = waitsForHydration(await otherContext.newPage());
-    await other.goto("/admin/login?callbackUrl=/games/uno-tracker");
-    const credentials = getSecondCredentials();
-    await other
-      .getByPlaceholder("e.g. simply@thebest.co.uk")
-      .fill(credentials.email);
-    await other.getByPlaceholder("Enter password").fill(credentials.password);
-    await other.getByRole("button", { name: "Log in", exact: true }).click();
-    await other.waitForURL("**/games/uno-tracker");
-    await expect(
-      other.getByRole("button", { name: "Add a round for Laura" }),
-    ).toBeEnabled(SYNC);
+    const other = await joinOnSecondDevice(browser);
+    const otherContext = other.context();
     await otherContext.setOffline(true);
     await other.getByRole("button", { name: "Add a round for Laura" }).click();
     await expect(other.getByTestId("score-laura")).toHaveText("1");
@@ -722,26 +699,14 @@ test.describe("Uno durable scoring", () => {
     }) => {
       test.slow();
       await useScheme(page, scheme);
-      const context = await browser.newContext({
-        baseURL: `${BASE_URL}/`,
-      });
-      const guest = waitsForHydration(await context.newPage());
+      const guest = await openSecondDevice(browser);
       try {
         let code = "";
         await test.step("Given Cam hosts a room and Laura joins", async () => {
           await signIn(page);
-          await page.goto("/games/uno");
-          await page.getByRole("button", { name: "Create a room" }).click();
-          const heading = page.getByRole("button", {
-            name: /^Room \w{4}, options$/,
-          });
-          await expect(heading).toBeVisible();
-          code = (await heading.innerText()).slice(5);
-          await page.getByLabel("Your player name").fill("Cam");
-          await page.getByRole("button", { name: "Join as a player" }).click();
-          await guest.goto(`/games/uno?room=${code}`);
-          await guest.getByLabel("Your name", { exact: true }).fill("Laura");
-          await guest.getByRole("button", { name: "Join room" }).click();
+          code = await createRoom(page);
+          await joinAsHost(page);
+          await joinFromLink(guest, code);
           await expect(
             page.getByRole("list", { name: "Players" }).getByRole("listitem"),
           ).toHaveCount(2);
@@ -751,13 +716,7 @@ test.describe("Uno durable scoring", () => {
         });
 
         await test.step("When Cam has won two rounds to Laura's one", async () => {
-          const db = getFirestore(
-            getApps()[0] ??
-              initializeApp({
-                projectId: assertEmulatorEnvironment().projectId,
-              }),
-          );
-          const ref = db.doc(`gameRooms/${code}`);
+          const ref = database().doc(`gameRooms/${code}`);
           const players = (await ref.get()).get("players") as {
             id: string;
             name: string;
@@ -812,7 +771,7 @@ test.describe("Uno durable scoring", () => {
           ).toHaveCount(1, SYNC);
         });
       } finally {
-        await context.close();
+        await guest.context().close();
       }
     });
 });

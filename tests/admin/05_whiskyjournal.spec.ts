@@ -1,26 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
 import { test, expect, type Page } from "../playwright";
 import { whiskies } from "../firebase/fixtures";
-import { assertEmulatorEnvironment } from "../firebase/guard";
+import { database } from "../firebase/admin";
 import { whiskyTypeLabels } from "../../src/whiskyjournal/whiskytypes";
-import { getCredentials } from "./helpers";
-import { BASE_URL } from "../ports.mts";
+import { signIn } from "./helpers";
 
 // Every test running at the same time shares the one journal, so this only
 // changes a whisky it adds itself, with a name of its own
-
-async function signInTo(page: Page, path: string) {
-  const { email, password } = getCredentials();
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}${path}`);
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await Promise.all([
-    page.waitForURL(path, { timeout: 15_000 }),
-    page.getByRole("button", { name: "Log in" }).click(),
-  ]);
-}
 
 // Each rating is a set of radio buttons labelled with their values. The
 // price goes up to 3 and the whisky rating up to 5, so the rating comes second.
@@ -49,7 +35,7 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
   const name = `Test whisky ${randomUUID().slice(0, 8)}`;
 
   await test.step("When a signed-in admin adds a whisky, it shows in the journal", async () => {
-    await signInTo(page, "/admin/whiskyjournal/add");
+    await signIn(page, { to: "/admin/whiskyjournal/add" });
     await page.getByLabel("Name").fill(name);
     // A new distillery can be typed, and an existing region picked
     await page
@@ -143,9 +129,7 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
 
 // The forms can't save a type they don't know, so this writes one directly
 test("A whisky with an unknown type is shown as stored", async ({ page }) => {
-  const { projectId } = assertEmulatorEnvironment();
-  const app = getApps()[0] ?? initializeApp({ projectId });
-  const doc = getFirestore(app).collection("whiskies").doc();
+  const doc = database().collection("whiskies").doc();
   const name = `Unknown type ${randomUUID().slice(0, 8)}`;
   const updatedAt = new Date(); // Not the fixtures' date, which tests count
   await doc.create({ ...whiskies[0], name, grain: "Poitín", updatedAt });
@@ -157,7 +141,7 @@ test("A whisky with an unknown type is shown as stored", async ({ page }) => {
       card(page, name).getByRole("button", { name: /Poitín/ }),
     ).toHaveCount(0);
 
-    await signInTo(page, `/admin/whiskyjournal/${doc.id}/edit`);
+    await signIn(page, { to: `/admin/whiskyjournal/${doc.id}/edit` });
     await page.getByRole("button", { name: "Update Whisky" }).click();
     await expect(page.getByText("Select a valid whisky type.")).toBeVisible();
     expect((await doc.get()).get("grain")).toBe("Poitín");
@@ -169,7 +153,7 @@ test("A whisky with an unknown type is shown as stored", async ({ page }) => {
 test("Editing a whisky that does not exist shows not found", async ({
   page,
 }) => {
-  await signInTo(page, "/admin");
+  await signIn(page, { to: "/admin" });
   await page.goto("/admin/whiskyjournal/no-such-whisky/edit");
   await expect(page.getByText("Whisky not found (404)")).toBeVisible();
 });

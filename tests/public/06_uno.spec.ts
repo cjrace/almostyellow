@@ -1,4 +1,5 @@
 import { test, expect } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 
 for (const { path, tab } of [
   { path: "/games/uno-tracker", tab: "Tracker" },
@@ -10,11 +11,7 @@ for (const { path, tab } of [
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "Uno tracker",
     );
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysScroll(page);
     // The segmented control hides its radio inputs, so check the visible
     // labels and which radio is selected
     const tabs = page.getByRole("radiogroup", { name: "Uno pages" });

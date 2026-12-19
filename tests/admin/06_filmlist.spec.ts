@@ -1,21 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "../playwright";
-import { getCredentials } from "./helpers";
-import { BASE_URL } from "../ports.mts";
+import { signIn } from "./helpers";
 
 // Every test running at the same time shares the one list, so this only
 // changes a film it adds itself, with a name of its own
-
-async function signInTo(page: Page, path: string) {
-  const { email, password } = getCredentials();
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}${path}`);
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await Promise.all([
-    page.waitForURL(path, { timeout: 15_000 }),
-    page.getByRole("button", { name: "Log in" }).click(),
-  ]);
-}
 
 function card(page: Page, text: string) {
   return page.locator(".mantine-Paper-root").filter({ hasText: text });
@@ -26,7 +14,7 @@ test("Can add, edit and delete a film", async ({ page }) => {
   const name = `Test film ${randomUUID().slice(0, 8)}`;
 
   await test.step("When a signed-in admin adds a film, it shows in the list", async () => {
-    await signInTo(page, "/admin/films/add");
+    await signIn(page, { to: "/admin/films/add" });
     await page.getByLabel("Film title").fill(name);
     await page.getByLabel("Year the film was released").fill("1999");
     await page.getByLabel("I have watched this film").check();
@@ -65,7 +53,7 @@ test("Can add, edit and delete a film", async ({ page }) => {
 });
 
 test("Editing a film that does not exist shows not found", async ({ page }) => {
-  await signInTo(page, "/admin");
+  await signIn(page, { to: "/admin" });
   await page.goto("/admin/films/no-such-film/edit");
   await expect(page.getByText("Film not found (404)")).toBeVisible();
 });

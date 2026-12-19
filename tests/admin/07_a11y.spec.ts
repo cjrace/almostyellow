@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "../playwright";
 import { expectNoUnexpectedAxeViolations, schemes, useScheme } from "../axe";
 import { films, whiskies } from "../firebase/fixtures";
-import { signIn } from "./helpers";
+import { signIn, submitLogin } from "./helpers";
 
 // Fills in a fixture ID for pages with one in the path
 function url(route: string) {
@@ -24,11 +24,10 @@ for (const scheme of schemes) {
       await expect(page.locator("h1")).toBeVisible();
       await expectNoUnexpectedAxeViolations(page, { soft: true });
 
-      await page
-        .getByPlaceholder("e.g. simply@thebest.co.uk")
-        .fill("missing@example.com");
-      await page.getByPlaceholder("Enter password").fill("invalid-password");
-      await page.getByRole("button", { name: "Log in" }).click();
+      await submitLogin(page, {
+        email: "missing@example.com",
+        password: "invalid-password",
+      });
       await expect(page.locator("main").getByRole("alert")).toHaveText(
         "Invalid credentials.",
       );
@@ -270,6 +269,8 @@ test(
       .getByRole("button", { name: "Add item(s) and close modal" })
       .click();
 
+    // Wait for the add dialog to give focus back, or it takes it from the box
+    await expect(page.locator("#add-items")).toBeFocused();
     const box = page.getByRole("checkbox", { name: first });
     await box.focus();
     await page.keyboard.press("Space");
@@ -350,8 +351,13 @@ test(
     // Wait for the add dialog to give focus back before using the handle
     await expect(page.locator("#add-items")).toBeFocused();
     const move = page.getByRole("button", { name: `Move ${second}` });
-    await move.tap();
-    await page.getByRole("menuitem", { name: "Move up" }).tap();
+    const moveUp = page.getByRole("menuitem", { name: "Move up" });
+    // Another test changing the shared list can move the row as it is tapped
+    await expect(async () => {
+      await move.tap();
+      await expect(moveUp).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await moveUp.tap();
     await expect(move).toBeFocused();
     await expect(
       page.getByRole("status").filter({ hasText: second }),
