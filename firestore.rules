@@ -112,8 +112,7 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/shoppingLists/$(incoming().listId));
     }
 
-    // An item can stay on its list, or move to the main list or another list
-    // that exists
+    // Whether an update leaves the item on the same list
     function keepsItsList() {
       return incoming().get("listId", null) == resource.data.get("listId", null);
     }
@@ -149,6 +148,8 @@ service cloud.firestore {
       allow read: if isAuthorized();
       allow create: if isAuthorized() && isShoppingItem() && hasNewTimestamps()
         && isInExistingList();
+      // An item can stay on its list, or move to the main list or another
+      // list that exists
       allow update: if isAuthorized() && isShoppingItem()
         && hasUpdatedTimestamps() && (keepsItsList() || isInExistingList());
       allow delete: if isAuthorized();

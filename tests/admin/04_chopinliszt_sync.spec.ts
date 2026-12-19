@@ -967,6 +967,9 @@ test("Focus stays on an item when another is added on the other device", async (
   // The only item on its list still has a handle, to move it to another list
   const handle = page.getByRole("button", { name: `Move ${bread}` });
   await expect(handle).toBeVisible();
+  await expect(handle).toHaveAccessibleDescription(
+    "Tap, or press enter, to move the item to another list.",
+  );
   // The add dialog gives focus back to its button once it has closed
   await expect(page.locator("#add-items")).toBeFocused();
   await item(page, bread).focus();
@@ -974,6 +977,9 @@ test("Focus stays on an item when another is added on the other device", async (
   await expandList(bobPage, aisle);
   await addItemsToList(bobPage, aisle, cheese);
   await expect(item(page, cheese)).toBeVisible();
+  await expect(handle).toHaveAccessibleDescription(
+    /Move up, Move down and moving it to another list/,
+  );
   await expect(item(page, bread)).toBeFocused();
 
   // And when it is the only one left again

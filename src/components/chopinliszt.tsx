@@ -446,8 +446,16 @@ function dragAnnouncements(items: Item[]): Announcements {
   };
 }
 
-const DRAG_INSTRUCTIONS =
-  "Drag to move the item, or tap for Move up, Move down and moving it to another list. With a keyboard, press enter for the same options, or press space to pick it up, the up and down arrow keys to move it, then space to drop it, or escape to cancel.";
+// What screen readers say about a handle, which depends on what it can do
+function dragInstructions(canReorder: boolean, canChangeList: boolean) {
+  if (!canReorder) {
+    return "Tap, or press enter, to move the item to another list.";
+  }
+  const options = canChangeList
+    ? "Move up, Move down and moving it to another list"
+    : "Move up and Move down";
+  return `Drag to move the item, or tap for ${options}. With a keyboard, press enter for the same options, or press space to pick it up, the up and down arrow keys to move it, then space to drop it, or escape to cancel.`;
+}
 
 // The items still to get, then the ticked ones under "Completed"
 function ItemList({
@@ -500,7 +508,12 @@ function ItemList({
           onDragEnd={dropped}
           accessibility={{
             announcements: dragAnnouncements(uncheckedItems),
-            screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
+            screenReaderInstructions: {
+              draggable: dragInstructions(
+                uncheckedItems.length > 1,
+                destinations.length > 0,
+              ),
+            },
           }}
         >
           <SortableContext
