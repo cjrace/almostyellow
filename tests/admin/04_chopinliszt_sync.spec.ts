@@ -1043,3 +1043,30 @@ test("An item can be moved to another list and the other device sees it move", a
     ).toBeVisible();
   });
 });
+
+test("The menu stays open when its handle scrolls off the screen", async ({
+  page,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  // Short enough that the top of the page leaves the new list out of sight
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openList(page, getCredentials());
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread);
+  // The add dialog gives focus back to its button once it has closed
+  await expect(page.locator("#add-items")).toBeFocused();
+
+  const handle = page.getByRole("button", { name: `Move ${bread}` });
+  await handle.click();
+  const option = page.getByRole("menuitem", { name: "Move to Food shop" });
+  await expect(option).toBeVisible();
+  // Moving through a long menu with the arrow keys can scroll this far
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect(handle).not.toBeInViewport();
+  // The menu would hide a moment after the scroll, not at once
+  await page.waitForTimeout(500);
+  await expect(option).toBeVisible();
+});

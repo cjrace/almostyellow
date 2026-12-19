@@ -349,6 +349,9 @@ function SortableItemRow({
           canMove && (
             <Menu
               id={moveMenuId(item)}
+              // Arrowing through many lists can scroll the handle off the screen,
+              // which would otherwise hide the menu and drop focus
+              hideDetached={false}
               position="bottom-start"
               withinPortal={false}
               withInitialFocusPlaceholder={false}
