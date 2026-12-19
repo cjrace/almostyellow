@@ -160,7 +160,10 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    // Revoking at once could stop the download in some browsers
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 40_000);
   };
 
   return (
