@@ -1,3 +1,4 @@
+import { Title } from "@mantine/core";
 import Header from "@/components/header";
 import LoginForm from "@/components/login";
 import { Metadata } from "next";
@@ -50,7 +51,11 @@ export default async function Login(props: {
 
   return (
     <>
-      <Header noCrumbs={true} homeOnly={true} />
+      <Header
+        noCrumbs={true}
+        homeOnly={true}
+        title={<Title>Want to access the good stuff?</Title>}
+      />
 
       <main id="main-content">
         <LoginForm

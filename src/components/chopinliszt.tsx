@@ -12,7 +12,7 @@ import {
   Checkbox,
   Modal,
   Menu,
-  NativeSelect,
+  Select,
   Button,
   Textarea,
   TextInput,
@@ -146,6 +146,8 @@ const MAX_LIST_NAME_LENGTH = 50;
 
 // The main list's name, as its heading and in the add dialog's list picker
 const MAIN_LIST_NAME = "Food shop";
+// Mantine's Select needs a non-empty value for the main list
+const MAIN_LIST_VALUE = "main";
 
 const OPEN_LISTS_KEY = "chopinliszt-open-lists";
 
@@ -239,7 +241,7 @@ function ItemRow({
 }) {
   return (
     <Group justify="space-between" wrap="nowrap" mb="sm">
-      <Group gap="xs" wrap="nowrap">
+      <Group gap={4} wrap="nowrap">
         {handle}
         <Checkbox
           id={item.id}
@@ -249,6 +251,9 @@ function ItemRow({
           }}
           label={item.text}
           size="lg"
+          // Keeps the box level with the handle and delete button when the
+          // label wraps onto several lines
+          styles={{ body: { alignItems: "center" } }}
           style={{ overflowWrap: "anywhere" }}
         />
         {item.pending && (
@@ -262,7 +267,8 @@ function ItemRow({
       <ActionIcon
         aria-label={`Delete ${item.text}`}
         size="xl"
-        variant="default"
+        variant="subtle"
+        c="dimmed"
         onClick={onDelete}
       >
         <IconTrash />
@@ -358,6 +364,9 @@ function SortableItemRow({
                   size="xl"
                   variant="subtle"
                   color="gray"
+                  // Keeps the full tap area but lines the grip up with the
+                  // page's left edge
+                  ml={-16}
                   style={{ touchAction: "none", cursor: "grab" }}
                 >
                   <IconGripVertical />
@@ -528,7 +537,8 @@ function ItemList({
           <Group justify="space-between" mb="xs">
             <Text size="md">Completed</Text>
             <Button
-              variant="default"
+              variant="subtle"
+              c="dimmed"
               size="xs"
               aria-label={`Clear completed from ${name}`}
               onClick={() => {
@@ -1056,12 +1066,15 @@ const ChopinLiszt = ({
         closeButtonProps={{ "aria-label": "Close modal" }}
         title="Add new items"
       >
-        <NativeSelect
+        <Select
           label="List"
           mb="md"
-          value={addToListId ?? ""}
-          onChange={(e) => {
-            setAddToListId(e.currentTarget.value || null);
+          allowDeselect={false}
+          value={addToListId ?? MAIN_LIST_VALUE}
+          onChange={(value) => {
+            setAddToListId(
+              value === null || value === MAIN_LIST_VALUE ? null : value,
+            );
           }}
           // Shown while the dialog is open, so say so to screen readers
           errorProps={{ role: "alert" }}
@@ -1071,7 +1084,7 @@ const ChopinLiszt = ({
               : null
           }
           data={[
-            { value: "", label: MAIN_LIST_NAME },
+            { value: MAIN_LIST_VALUE, label: MAIN_LIST_NAME },
             ...lists.map((list) => ({ value: list.id, label: list.name })),
             ...(addToListGone
               ? [{ value: addToListId, label: "Deleted list", disabled: true }]
@@ -1218,7 +1231,12 @@ const ChopinLiszt = ({
         </Title>
         <Button
           id="new-list"
-          variant="default"
+          variant="subtle"
+          // The same orange as the site's links, which is also darker in the
+          // light scheme so it keeps its contrast
+          c="var(--mantine-color-anchor)"
+          // Mantine's orange hover fill leaves this text below 4.5:1
+          style={{ "--button-hover": "var(--mantine-color-default-hover)" }}
           leftSection={<IconPlus size={18} />}
           onClick={() => {
             openNameDialog(null);
@@ -1252,7 +1270,7 @@ const ChopinLiszt = ({
                     miw={0}
                     data-list-heading={list.id}
                   >
-                    <Group gap="xs">
+                    <Group gap="xs" align="baseline">
                       <Text fw={500} style={{ overflowWrap: "anywhere" }}>
                         {list.name}
                       </Text>
@@ -1284,7 +1302,8 @@ const ChopinLiszt = ({
                         data-list-options={list.id}
                         aria-label={`Options for ${list.name}`}
                         size="xl"
-                        variant="default"
+                        variant="subtle"
+                        c="dimmed"
                       >
                         <IconDots />
                       </ActionIcon>

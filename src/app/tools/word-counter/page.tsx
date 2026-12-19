@@ -13,7 +13,15 @@ export const metadata = pageMetadata(
 export default function WordCounterPage() {
   return (
     <div className={styles.page}>
-      <Header noCrumbs tools />
+      <Header
+        noCrumbs
+        tools
+        title={
+          <Title fz={{ base: "1.75rem", md: undefined }}>
+            Word and character counter
+          </Title>
+        }
+      />
       <Stack
         component="main"
         id="main-content"
@@ -22,9 +30,6 @@ export default function WordCounterPage() {
         mx="auto"
       >
         <Stack gap="xs">
-          <Title fz={{ base: "1.75rem", md: undefined }}>
-            Word and character counter
-          </Title>
           <Group gap="xs" wrap="nowrap" align="flex-start">
             <IconLock
               size={20}

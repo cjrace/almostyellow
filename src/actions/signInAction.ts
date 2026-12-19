@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
 import {
   createSessionCookie,
   SESSION_COOKIE,
@@ -36,11 +35,17 @@ async function servedFromLocalhost() {
 }
 
 // Server actions only accept same-origin POSTs, which is the CSRF protection
-// for creating a session. Returns an error message, or redirects on success.
-export async function signInAction(idToken: unknown, redirectTo?: unknown) {
+// for creating a session. Returns an error message, or the page to go to on
+// success. It doesn't call redirect(): Next.js rejects the action's promise
+// with a redirect error when it does, which the login form would show as a
+// failure while the page changed.
+export async function signInAction(
+  idToken: unknown,
+  redirectTo?: unknown,
+): Promise<{ error: string } | { redirectTo: string }> {
   const sessionCookie =
     typeof idToken === "string" ? await createSessionCookie(idToken) : null;
-  if (!sessionCookie) return "Invalid credentials.";
+  if (!sessionCookie) return { error: "Invalid credentials." };
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, sessionCookie, {
@@ -50,5 +55,5 @@ export async function signInAction(idToken: unknown, redirectTo?: unknown) {
     path: "/",
     maxAge: SESSION_DURATION_MS / 1000,
   });
-  redirect(safeRedirect(redirectTo));
+  return { redirectTo: safeRedirect(redirectTo) };
 }

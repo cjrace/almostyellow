@@ -1,4 +1,5 @@
 import FilmEditServer from "@/components/filmedit_server";
+import { Title } from "@mantine/core";
 import Header from "@/components/header";
 import { Metadata } from "next";
 
@@ -19,7 +20,11 @@ export default async function FilmEditPage(props: {
 
   return (
     <>
-      <Header noCrumbs={true} filmList={true} />
+      <Header
+        noCrumbs={true}
+        filmList={true}
+        title={<Title>Edit Film</Title>}
+      />
       <main id="main-content">
         <FilmEditServer params={{ id }} />
       </main>

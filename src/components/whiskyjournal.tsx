@@ -10,21 +10,11 @@ import {
   Accordion,
   TextInput,
   ActionIcon,
-  Title,
-  Tooltip,
-  Modal,
-  Container,
-  Center,
 } from "@mantine/core";
-import {
-  IconX,
-  IconDownload,
-  IconInfoCircle,
-  IconPlus,
-} from "@tabler/icons-react";
+import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
+import { toCsv } from "@/whiskyjournal/csv";
 import { WhiskyCard } from "@/components/whiskycard";
 import BackToTop from "@/components/backtotop";
-import { WhiskyPricingScale, WhiskyRatingScale } from "./whiskyscoringscales";
 
 export interface Whisky {
   last_edited: Date;
@@ -130,8 +120,6 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
     { value: "ageDesc", label: "Age Descending" },
   ];
 
-  const [modalScalesOpened, setModalScalesOpened] = useState(false);
-
   const exportToCSV = () => {
     const headers = [
       "Last Edited",
@@ -140,63 +128,47 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
       "Distillery",
       "Country/Region",
       "Age",
-      "Grain",
+      "Whisky type",
       "ABV",
       "Rating",
       "Price",
       "Notes",
     ];
     const rows = searchedWhiskyData.map((whisky) => [
-      `"${whisky.last_edited.toISOString()}"`,
-      `"${whisky.whisky_id}"`,
-      `"${whisky.name}"`,
-      `"${whisky.distillery}"`,
-      `"${whisky.country_region}"`,
-      `"${String(whisky.age)}"`,
-      `"${whisky.grain}"`,
-      `"${String(whisky.abv)}"`,
-      `"${String(whisky.rating)}"`,
-      `"${String(whisky.price)}"`,
-      `"${whisky.notes}"`,
+      whisky.last_edited.toISOString(),
+      whisky.whisky_id,
+      whisky.name,
+      whisky.distillery,
+      whisky.country_region,
+      String(whisky.age),
+      whisky.grain,
+      String(whisky.abv),
+      String(whisky.rating),
+      String(whisky.price),
+      whisky.notes,
     ]);
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers, ...rows].map((e) => e.join(",")).join("\n");
-
-    const encodedUri = encodeURI(csvContent);
+    // A data: URL would be cut short at the first #, so download a Blob
+    const blob = new Blob([toCsv(headers, rows)], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     const today = new Date().toISOString().split("T")[0];
     link.setAttribute("download", `whisky_journal_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    // Revoking at once could stop the download in some browsers
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 40_000);
   };
 
   return (
     <>
-      <Group mb="xl" justify="space-between">
-        <Group gap="xs">
-          <Title>Cam&apos;s whisky journal</Title>
-          <Tooltip
-            label="Whisky rating scales"
-            openDelay={250}
-            position="right"
-            offset={5}
-          >
-            <ActionIcon
-              variant="subtle"
-              size="lg"
-              aria-label="Open modal detailing whisky rating scales"
-              onClick={() => {
-                setModalScalesOpened(true);
-              }}
-            >
-              <IconInfoCircle />
-            </ActionIcon>
-          </Tooltip>
-        </Group>
+      <Group mb="xl" justify="flex-end">
         <Button
           variant="default"
           component={Link}
@@ -207,63 +179,14 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
         </Button>
       </Group>
 
-      {/* Mantine only names a dialog from its own title, so name it here */}
-      <Modal.Root
-        size="auto"
-        opened={modalScalesOpened}
-        onClose={() => {
-          setModalScalesOpened(false);
-        }}
-        transitionProps={{
-          transition: "fade",
-          duration: 300,
-          timingFunction: "linear",
-        }}
-      >
-        <Modal.Overlay backgroundOpacity={0.75} blur={3} />
-        <Modal.Content aria-label="Whisky rating scales">
-          <Modal.Body>
-            <Container>
-              <Title order={2} mb="sm" id="whisky_scales">
-                Whisky rating scales
-              </Title>
-
-              <Title order={3} mt="lg" mb="sm">
-                Pricing scale
-              </Title>
-
-              <WhiskyPricingScale />
-
-              <Title order={3} mt="lg" mb="sm">
-                Rating scale
-              </Title>
-
-              <WhiskyRatingScale />
-
-              <Center>
-                <Button
-                  variant="subtle"
-                  mt="md"
-                  onClick={() => {
-                    setModalScalesOpened(false);
-                  }}
-                >
-                  Close modal
-                </Button>
-              </Center>
-            </Container>
-          </Modal.Body>
-        </Modal.Content>
-      </Modal.Root>
-
       <Accordion variant="contained" mb="md">
         <Accordion.Item value="Sort and filter">
           <Accordion.Control>Sort and filter</Accordion.Control>
           <Accordion.Panel>
             <Group mb="md">
               <Select
-                label="Grain"
-                placeholder="Select grain"
+                label="Whisky type"
+                placeholder="Select whisky type"
                 data={grainOptions}
                 value={grainFilter}
                 onChange={setGrainFilter}

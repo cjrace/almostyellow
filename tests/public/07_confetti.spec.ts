@@ -115,7 +115,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
         (badge?.height ?? 0) + 4,
       );
       await page
-        .getByRole("link", { name: "Play Irish Bingo!", exact: true })
+        .getByRole("link", { name: "Irish Bingo", exact: true })
         .click();
       await expect(confettiBadge(page)).toBeVisible();
       await expectClearOfBadge(
@@ -214,11 +214,11 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
       await test.step("Then they can also reach the rating dialog's close button above the badge", async () => {
         await page
           .getByRole("button", {
-            name: "Open modal detailing whisky rating scales",
+            name: "Open modal about the ratings and whisky types",
           })
           .click();
         const dialog = page.getByRole("dialog", {
-          name: "Whisky rating scales",
+          name: "About the ratings and types",
         });
         await expect(dialog).toBeVisible();
         await expectClearOfBadge(

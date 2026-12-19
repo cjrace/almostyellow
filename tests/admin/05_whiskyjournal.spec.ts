@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import { test, expect, type Page } from "../playwright";
+import { whiskies } from "../firebase/fixtures";
+import { assertEmulatorEnvironment } from "../firebase/guard";
+import { whiskyTypeLabels } from "../../src/whiskyjournal/whiskytypes";
 import { getCredentials } from "./helpers";
 import { BASE_URL } from "../ports.mts";
 
@@ -58,8 +63,31 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
       page.getByRole("combobox", { name: "Country (plus region if Scotland)" }),
     ).toHaveValue("Ireland");
     await page.getByLabel("Age").fill("12");
-    await page.getByPlaceholder("Select grain").click();
-    await page.getByRole("option", { name: "Single malt" }).click();
+    const type = page.getByRole("combobox", { name: "Whisky type" });
+    await type.click();
+    await expect(page.getByRole("option")).toHaveText(whiskyTypeLabels);
+    await page.getByRole("option", { name: "Corn", exact: true }).click();
+    await expect(type).toHaveAccessibleDescription(/maize-based/);
+    // Choosing the same option again clears it, and its definition
+    await type.click();
+    await page.getByRole("option", { name: "Corn", exact: true }).click();
+    await expect(type).toHaveValue("");
+    await expect(page.getByText("maize-based")).toBeHidden();
+    await type.click();
+    await page.getByRole("option", { name: "Tennessee whiskey" }).click();
+    await expect(type).toHaveAccessibleDescription(/maple charcoal/);
+
+    // Comparing the types leaves what has been typed alone
+    const guide = page.getByRole("button", {
+      name: "View all whisky type definitions",
+    });
+    await guide.click();
+    await expect(page.getByRole("term")).toHaveText(whiskyTypeLabels);
+    await guide.click();
+    await expect(page.getByRole("term").first()).toBeHidden();
+    await expect(page.getByLabel("Name")).toHaveValue(name);
+    await expect(type).toHaveValue("Tennessee whiskey");
+
     await page.getByLabel("ABV").fill("46");
     await rate(page, 4, 2);
     await page.getByLabel("Notes").fill("Added by a test");
@@ -72,6 +100,13 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
     await expect(card(page, name)).toContainText("46%");
     await expect(card(page, name)).toContainText("Test distillery");
     await expect(card(page, name)).toContainText("Ireland");
+    await card(page, name)
+      .getByRole("button", {
+        name: "Tennessee whiskey, whisky type definition",
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("maple charcoal");
+    await page.keyboard.press("Escape");
   });
 
   await test.step("When they edit it, the change shows", async () => {
@@ -79,6 +114,9 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
       .getByRole("link", { name: `Edit ${name}` })
       .click();
     await expect(page.getByLabel("Name")).toHaveValue(name);
+    const type = page.getByRole("combobox", { name: "Whisky type" });
+    await expect(type).toHaveValue("Tennessee whiskey");
+    await expect(type).toHaveAccessibleDescription(/maple charcoal/);
     await page.getByLabel("Notes").fill("Edited by a test");
     await Promise.all([
       page.waitForURL("/whiskyjournal"),
@@ -101,6 +139,31 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
     ).toBeVisible();
     await expect(card(page, name)).toHaveCount(0);
   });
+});
+
+// The forms can't save a type they don't know, so this writes one directly
+test("A whisky with an unknown type is shown as stored", async ({ page }) => {
+  const { projectId } = assertEmulatorEnvironment();
+  const app = getApps()[0] ?? initializeApp({ projectId });
+  const doc = getFirestore(app).collection("whiskies").doc();
+  const name = `Unknown type ${randomUUID().slice(0, 8)}`;
+  const updatedAt = new Date(); // Not the fixtures' date, which tests count
+  await doc.create({ ...whiskies[0], name, grain: "Poitín", updatedAt });
+
+  try {
+    await page.goto("/whiskyjournal");
+    await expect(card(page, name)).toContainText("Poitín");
+    await expect(
+      card(page, name).getByRole("button", { name: /Poitín/ }),
+    ).toHaveCount(0);
+
+    await signInTo(page, `/admin/whiskyjournal/${doc.id}/edit`);
+    await page.getByRole("button", { name: "Update Whisky" }).click();
+    await expect(page.getByText("Select a valid whisky type.")).toBeVisible();
+    expect((await doc.get()).get("grain")).toBe("Poitín");
+  } finally {
+    await doc.delete();
+  }
 });
 
 test("Editing a whisky that does not exist shows not found", async ({

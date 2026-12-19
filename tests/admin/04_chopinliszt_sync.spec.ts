@@ -7,7 +7,7 @@ import {
 } from "../playwright";
 import { getCredentials, getSecondCredentials } from "./helpers";
 import { users } from "../firebase/fixtures";
-import { BASE_URL } from "../ports.mts";
+import { BASE_URL, FIRESTORE_BROWSER_HOST } from "../ports.mts";
 
 // How the list behaves for the people using it, each tested below:
 //
@@ -284,7 +284,7 @@ test.describe("Someone leaving Chopin Liszt", () => {
     }) => {
       const rice = uniqueName("Rice");
       const firestoreRequest = (url: URL) =>
-        url.host === process.env.FIRESTORE_EMULATOR_HOST;
+        url.host === FIRESTORE_BROWSER_HOST;
 
       await test.step("Given an unsent change while the rest of the site is reachable", async () => {
         await openBothLists(page, bobPage);
@@ -482,8 +482,8 @@ async function startList(page: Page, name: string) {
   await page.getByRole("button", { name: "Create list" }).click();
   const dialog = page.getByRole("dialog", { name: "Add new items" });
   await expect(
-    dialog.getByRole("combobox", { name: "List" }).locator("option:checked"),
-  ).toHaveText(name);
+    dialog.getByRole("combobox", { name: "List", exact: true }),
+  ).toHaveValue(name);
   await expect(
     dialog.getByPlaceholder("Add new items, one per line..."),
   ).toBeFocused();
@@ -499,9 +499,14 @@ async function createList(page: Page, name: string) {
   );
 }
 
+async function chooseList(page: Page, list: string) {
+  await page.getByRole("combobox", { name: "List", exact: true }).click();
+  await page.getByRole("option", { name: list, exact: true }).click();
+}
+
 async function addItemsToList(page: Page, list: string, ...texts: string[]) {
   await page.getByRole("button", { name: "Add new item(s)" }).click();
-  await page.getByRole("combobox", { name: "List" }).selectOption(list);
+  await chooseList(page, list);
   await page
     .getByPlaceholder("Add new items, one per line...")
     .fill(texts.join("\n"));
@@ -655,6 +660,8 @@ test("A new list can be filled straight away, and ticked items cleared", async (
 
   await test.step("When she ticks both and clears them, the list is empty", async () => {
     await item(page, balloons).click();
+    // Ticking moves the other item up, so wait or the next click can miss
+    await expect(listHeading(page, party)).toContainText("1 to get");
     await item(page, candles).click();
     await expect(listHeading(page, party)).toContainText("All done");
     await page
@@ -692,7 +699,7 @@ test("The add dialog says when its list was deleted on another device, and keeps
     .click();
   await expect(text).toHaveValue(lamp);
 
-  await page.getByRole("combobox", { name: "List" }).selectOption("Food shop");
+  await chooseList(page, "Food shop");
   await page
     .getByRole("button", { name: "Add item(s) and close modal" })
     .click();
@@ -732,63 +739,76 @@ async function itemTops(page: Page, list: string, texts: string[]) {
   );
 }
 
-// Watches the given items on every frame from now on, and returns a function
-// giving the furthest any of them has been from where it is now, in pixels
-async function watchForMovement(page: Page, list: string, texts: string[]) {
-  await page.evaluate(
+// A row can settle towards its final slot when the pointer lets go. Measure
+// how far it goes outside the interval between its position at release and
+// its final position, which catches a jump back to its old slot.
+async function watchForDropOvershoot(
+  page: Page,
+  list: string,
+  texts: string[],
+) {
+  const stop = await page.evaluateHandle(
     ({ list, names }) => {
+      const heading = [
+        ...document.querySelectorAll("[data-list-heading]"),
+      ].find((element) => element.textContent.includes(list));
+      const boxes = [
+        ...document.querySelectorAll<HTMLInputElement>(
+          'input[type="checkbox"]',
+        ),
+      ];
+      const rows = names.map((name) =>
+        boxes.find((box) => box.labels?.[0]?.textContent === name),
+      );
       const tops = () => {
-        const heading = [
-          ...document.querySelectorAll("[data-list-heading]"),
-        ].find((element) => element.textContent.includes(list));
         const from = heading?.getBoundingClientRect().top ?? NaN;
-        const boxes = [
-          ...document.querySelectorAll<HTMLInputElement>(
-            'input[type="checkbox"]',
-          ),
-        ];
-        return names.map((name) => {
-          const box = boxes.find(
-            (box) => box.labels?.[0]?.textContent === name,
-          );
-          return (box?.getBoundingClientRect().top ?? NaN) - from;
-        });
+        return rows.map(
+          (row) => (row?.getBoundingClientRect().top ?? NaN) - from,
+        );
       };
       const start = tops();
-      const watched = { furthest: 0 };
-      const everyFrame = () => {
+      const ranges = start.map((top) => ({ min: top, max: top }));
+      const sample = () => {
         tops().forEach((top, index) => {
-          watched.furthest = Math.max(
-            watched.furthest,
-            Math.abs(top - start[index]),
-          );
+          const range = ranges[index];
+          range.min = Math.min(range.min, top);
+          range.max = Math.max(range.max, top);
         });
-        requestAnimationFrame(everyFrame);
+        frame = requestAnimationFrame(sample);
       };
-      requestAnimationFrame(everyFrame);
-      Object.assign(window, { watched });
+      let frame = requestAnimationFrame(sample);
+      return () => {
+        cancelAnimationFrame(frame);
+        return Math.max(
+          ...tops().map((end, index) =>
+            Math.max(
+              Math.min(start[index], end) - ranges[index].min,
+              ranges[index].max - Math.max(start[index], end),
+            ),
+          ),
+        );
+      };
     },
     { list, names: texts },
   );
-  return () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { watched: { furthest: number } }).watched
-          .furthest,
-    );
+  return async () => {
+    try {
+      return await stop.evaluate((finish) => finish());
+    } finally {
+      await stop.dispose();
+    }
+  };
 }
 
 // Drags with small mouse steps, as dnd-kit follows pointer moves rather than
-// the drop alone, and lets go once a screen reader would hear the item is at
-// `position` and the other items have finished sliding aside. Returns the
-// furthest any of `texts` then moved within `list`, in pixels.
+// the drop alone. Wait for the rows to slide aside before releasing the item.
 async function drag(
   page: Page,
   list: string,
   from: string,
   onto: string,
   position: string,
-  texts: string[],
+  order: string[],
 ) {
   const handle = page.getByRole("button", { name: `Move ${from}` });
   const target = item(page, onto);
@@ -812,17 +832,18 @@ async function drag(
     .poll(
       async () => {
         const previous = last;
-        last = await itemTops(page, list, texts);
+        last = await itemTops(page, list, order);
         return JSON.stringify(last) === JSON.stringify(previous);
       },
       { intervals: [300] },
     )
     .toBe(true);
-  const furthestMoved = await watchForMovement(page, list, texts);
+  const overshoot = await watchForDropOvershoot(page, list, order);
   await page.mouse.up();
-  // Long enough for any animation after the drop to play
+  await expect.poll(() => shownOrder(page, order)).toEqual(order);
+  // Observe a full drop animation before measuring the rows' final positions.
   await page.waitForTimeout(600);
-  return furthestMoved();
+  return overshoot();
 }
 
 test("Items can be reordered on one device and the other sees the new order", async ({
@@ -859,13 +880,11 @@ test("Items can be reordered on one device and the other sees the new order", as
   });
 
   await test.step("When Bob drags an item down, Alice sees it move", async () => {
-    const moved = await drag(bobPage, aisle, bread, cheese, "3 of 3", names);
-    // Only the dropped item settles into place, by a few pixels. Nothing jumps
-    // away and slides back.
-    expect(moved).toBeLessThan(15);
-    await expect
-      .poll(() => shownOrder(page, names))
-      .toEqual([eggs, cheese, bread]);
+    const order = [eggs, cheese, bread];
+    expect(
+      await drag(bobPage, aisle, bread, cheese, "3 of 3", order),
+    ).toBeLessThan(15);
+    await expect.poll(() => shownOrder(page, names)).toEqual(order);
   });
 
   await test.step("When Alice moves an item with the keyboard, Bob sees it move", async () => {

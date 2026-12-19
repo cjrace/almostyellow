@@ -9,6 +9,7 @@ import {
   type PreviewScenario,
 } from "../unogame-preview";
 import { signIn } from "./helpers";
+import { FIRESTORE_BROWSER_HOST } from "../ports.mts";
 
 // The table at its awkward sizes and states, in a real room. Cam hosts and
 // sits at the table; each scenario is a real engine state written into the
@@ -687,32 +688,25 @@ test.describe("Looking at the Uno table in a real room", () => {
     async ({ page }) => {
       await openTable(page, "two-players");
       const menu = page.getByRole("button", { name: /^Room \w{4}, options$/ });
-      const confetti = page.getByRole("menuitem", { name: "Unleash confetti" });
+      const dropdown = page.getByRole("menu");
       const walk = async (names: RegExp[]) => {
         await menu.focus();
         await page.keyboard.press("Enter");
-        // Keys sent before the items have mounted are lost
-        await expect(
-          page.getByRole("menuitem", { name: /^Copy join link$/ }),
-        ).toBeVisible();
+        await expect(dropdown.getByRole("menuitem")).toHaveCount(names.length);
+        // Mantine moves focus into the menu after its items have mounted.
+        await expect(dropdown.and(page.locator(":focus-within"))).toBeVisible();
         for (const name of names) {
           await page.keyboard.press("ArrowDown");
-          await expect(page.getByRole("menuitem", { name })).toBeFocused();
+          await expect(dropdown.getByRole("menuitem", { name })).toBeFocused();
         }
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("menu")).toBeHidden();
+        await expect(dropdown).toBeHidden();
         await expect(menu).toBeFocused();
       };
 
       await test.step("Given a desktop or upright screen, the arrow keys visit every item and none is hidden", async () => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await walk([/^Copy join link$/, /^End round$/, /^End room$/]);
-        await menu.focus();
-        await page.keyboard.press("Enter");
-        await expect(confetti).toHaveCount(0);
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("menu")).toBeHidden();
-        await expect(menu).toBeFocused();
       });
 
       await test.step("When the phone is held sideways, the header's buttons are in the menu too", async () => {
@@ -781,7 +775,7 @@ test.describe("Looking at the Uno table in a real room", () => {
       // Held, not refused: Firestore takes about ten seconds to give up on a
       // request, and calls a refused one offline at once
       await page.route(
-        (url) => url.host === process.env.FIRESTORE_EMULATOR_HOST,
+        (url) => url.host === FIRESTORE_BROWSER_HOST,
         () => new Promise<void>(() => undefined),
       );
       await page.reload();

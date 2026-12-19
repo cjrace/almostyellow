@@ -122,6 +122,10 @@ export default function FilmList({ films }: { films: Film[] }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    // Revoking at once could stop the download in some browsers
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 40_000);
   };
 
   return (

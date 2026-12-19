@@ -3,6 +3,7 @@ import {
   expect,
   waitsForHydration,
   type Locator,
+  type Request,
   type Route,
 } from "../playwright";
 import { users } from "../firebase/fixtures";
@@ -240,6 +241,13 @@ test.describe("Quiz host and guests", () => {
       const heading = page.getByRole("heading", { name: /^Room / });
       await expect(heading).toBeVisible();
       const code = (await heading.innerText()).slice(5);
+      // Joining as a player must not sign the host in again, as buzzes are
+      // dropped while the room reconnects
+      let hostActions = 0;
+      const countHostActions = (request: Request) => {
+        if (request.headers()["next-action"]) hostActions++;
+      };
+      page.on("request", countHostActions);
       await page.getByLabel("Your player name", { exact: true }).fill("Host");
       await page
         .getByRole("button", { name: "Join as a player", exact: true })
@@ -254,6 +262,8 @@ test.describe("Quiz host and guests", () => {
       await expect(
         page.getByRole("button", { name: "Buzz recorded", exact: true }),
       ).toBeVisible();
+      page.off("request", countHostActions);
+      expect(hostActions).toBe(0);
       const context = await browser.newContext({
         baseURL: testInfo.project.use.baseURL,
         viewport: testInfo.project.use.viewport,

@@ -20,12 +20,14 @@ export default function Error({
       {/* An error page is a client component, so it cannot export metadata */}
       <title>Something went wrong | Almost Yellow</title>
       <meta name="robots" content="noindex" />
-      <Header noCrumbs={true} />
+      <Header
+        noCrumbs={true}
+        title={<Title>Something went very wrong!</Title>}
+      />
 
       <main id="main-content">
         <Container size="xs">
           <Stack gap="xl">
-            <Title ta="center">Something went very wrong!</Title>
             <Button
               onClick={
                 // Attempt to recover by trying to re-render the segment

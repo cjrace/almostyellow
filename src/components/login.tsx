@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FirebaseError } from "firebase/app";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { signInAction } from "@/actions/signInAction";
@@ -9,7 +10,6 @@ import {
   TextInput,
   PasswordInput,
   Paper,
-  Title,
   Container,
   Button,
 } from "@mantine/core";
@@ -62,6 +62,7 @@ export default function LoginForm({
   callbackUrl?: string;
   firebaseConfig: FirebaseClientConfig;
 }) {
+  const router = useRouter();
   const [errorMessage, setErrorMessage] = useState<string | undefined>(
     undefined,
   );
@@ -78,8 +79,10 @@ export default function LoginForm({
     startTransition(() => {
       signIn(firebaseConfig, email, password, callbackUrl)
         .then((result) => {
-          if (result) {
-            setErrorMessage(result);
+          if ("error" in result) {
+            setErrorMessage(result.error);
+          } else {
+            router.replace(result.redirectTo);
           }
         })
         .catch((error: unknown) => {
@@ -90,8 +93,6 @@ export default function LoginForm({
 
   return (
     <Container size={420} my={40}>
-      <Title ta="center">Want to access the good stuff?</Title>
-
       <Paper>
         <form onSubmit={form.onSubmit(handleFormSubmit)}>
           <TextInput

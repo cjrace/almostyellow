@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import Header from "@/components/header";
-import { Container } from "@mantine/core";
+import { Container, Title } from "@mantine/core";
 import { FilmAdd } from "@/components/filmadd";
 
 export const metadata: Metadata = {
@@ -10,7 +10,11 @@ export const metadata: Metadata = {
 export default function AddFilm() {
   return (
     <>
-      <Header noCrumbs={true} filmList={true} />
+      <Header
+        noCrumbs={true}
+        filmList={true}
+        title={<Title>Add a new film to the jar</Title>}
+      />
 
       <main id="main-content">
         <Container size="lg">
