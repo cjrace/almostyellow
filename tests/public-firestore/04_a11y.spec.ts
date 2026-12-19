@@ -151,8 +151,8 @@ for (const scheme of schemes) {
       },
       {
         path: "/whiskyjournal",
-        button: "Open modal detailing whisky rating scales",
-        dialog: "Whisky rating scales",
+        button: "Open modal about the ratings and whisky types",
+        dialog: "About the ratings and types",
       },
     ]) {
       test(`${dialog} dialog passes accessibility checks`, async ({ page }) => {
@@ -163,15 +163,10 @@ for (const scheme of schemes) {
       });
     }
 
-    test("Whisky type guide and definition pass accessibility checks", async ({
+    test("Whisky type definition passes accessibility checks", async ({
       page,
     }) => {
       await page.goto("/whiskyjournal");
-      await page
-        .getByRole("button", { name: "What do the whisky types mean?" })
-        .click();
-      await expect(page.getByRole("term").first()).toBeVisible();
-      await expectNoUnexpectedAxeViolations(page);
       await page
         .getByRole("button", { name: "Blend, whisky type definition" })
         .first()

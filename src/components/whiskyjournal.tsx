@@ -14,7 +14,6 @@ import {
 import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
 import { WhiskyCard } from "@/components/whiskycard";
 import BackToTop from "@/components/backtotop";
-import { WhiskyTypeGuide } from "@/components/whiskytypeguide";
 
 export interface Whisky {
   last_edited: Date;
@@ -274,8 +273,6 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
           Download CSV
         </Button>
       </Group>
-
-      <WhiskyTypeGuide title="What do the whisky types mean?" />
 
       {/* Read out as the search or filters change the results */}
       <Text m="sm" role="status">

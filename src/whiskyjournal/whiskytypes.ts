@@ -1,5 +1,5 @@
 // The whisky types a whisky can be, in the order the forms and guide show them.
-// Add a new type here: the forms, validation and guide all follow. The label is
+// Add a new type here: the forms, validation and definitions all follow. The label is
 // what is stored, in the whisky's `grain` field, so don't rename existing ones.
 
 export const whiskyTypes = [

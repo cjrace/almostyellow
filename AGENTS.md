@@ -81,7 +81,7 @@ Screenshots for PR descriptions go on the long-lived `pr-assets` branch, in a fo
 
 Both are public, so `src/services/whiskyjournal.ts` and `src/services/filmlist.ts` read the `whiskies` and `films` collections on the server with the Admin SDK. The pages keep their existing snake_case shapes; the whisky journal's `last_edited` comes from `updatedAt`, and film years are stored as numbers. Changes go through the same files as server actions. The Admin SDK skips the Security Rules, so these check the input against the same limits as `firestore.rules`, and check IDs with `src/firebase/ids.ts` before using them in a document path. Keep the two in step; `tests/firebase/whiskyjournal.test.ts` and `filmlist.test.ts` test the actions against the emulator.
 
-A whisky's type is stored in its `grain` field. `src/whiskyjournal/whiskytypes.ts` lists the types and their definitions for the forms, their validation and the journal's guide and badges, so add a type only there. The server and rules accept any text, and the journal shows a type that isn't listed as it is.
+A whisky's type is stored in its `grain` field. `src/whiskyjournal/whiskytypes.ts` lists the types and their definitions for the forms, their validation and the journal's information dialog and badges, so add a type only there. The server and rules accept any text, and the journal shows a type that isn't listed as it is.
 
 ### Cocktails (Firestore)
 

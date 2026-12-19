@@ -16,9 +16,10 @@ import {
   WhiskyPricingScale,
   WhiskyRatingScale,
 } from "@/components/whiskyscoringscales";
+import { WhiskyTypeDefinitions } from "@/components/whiskytypeguide";
 
-// The whisky journal's title for the header, with the button that opens the
-// rating scales
+// The whisky journal's title for the header, with the button that explains its
+// ratings and whisky types
 export default function WhiskyJournalTitle() {
   const [modalScalesOpened, setModalScalesOpened] = useState(false);
 
@@ -27,7 +28,7 @@ export default function WhiskyJournalTitle() {
       <Group gap="xs" wrap="nowrap">
         <Title>Cam&apos;s whisky journal</Title>
         <Tooltip
-          label="Whisky rating scales"
+          label="About the ratings and types"
           openDelay={250}
           position="right"
           offset={5}
@@ -35,7 +36,7 @@ export default function WhiskyJournalTitle() {
           <ActionIcon
             variant="subtle"
             size="lg"
-            aria-label="Open modal detailing whisky rating scales"
+            aria-label="Open modal about the ratings and whisky types"
             onClick={() => {
               setModalScalesOpened(true);
             }}
@@ -47,7 +48,7 @@ export default function WhiskyJournalTitle() {
 
       {/* Mantine only names a dialog from its own title, so name it here */}
       <Modal.Root
-        size="auto"
+        size="lg"
         opened={modalScalesOpened}
         onClose={() => {
           setModalScalesOpened(false);
@@ -59,11 +60,11 @@ export default function WhiskyJournalTitle() {
         }}
       >
         <Modal.Overlay backgroundOpacity={0.75} blur={3} />
-        <Modal.Content aria-label="Whisky rating scales">
+        <Modal.Content aria-label="About the ratings and types">
           <Modal.Body>
             <Container>
               <Title order={2} mb="sm" id="whisky_scales">
-                Whisky rating scales
+                About the ratings and types
               </Title>
 
               <Title order={3} mt="lg" mb="sm">
@@ -77,6 +78,12 @@ export default function WhiskyJournalTitle() {
               </Title>
 
               <WhiskyRatingScale />
+
+              <Title order={3} mt="lg" mb="sm">
+                Whisky types
+              </Title>
+
+              <WhiskyTypeDefinitions />
 
               <Center>
                 <Button

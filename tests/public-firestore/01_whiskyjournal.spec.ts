@@ -99,30 +99,25 @@ test.describe("A visitor to the whisky journal", () => {
 
   test("can read what every whisky type means", async ({ page }) => {
     await page.goto("/whiskyjournal");
-    const guide = page.getByRole("button", {
-      name: "What do the whisky types mean?",
+    const open = page.getByRole("button", {
+      name: "Open modal about the ratings and whisky types",
     });
-    const terms = page.getByRole("term");
-    await expect(guide).toHaveAttribute("aria-expanded", "false");
-    await expect(terms.first()).toBeHidden();
+    const dialog = page.getByRole("dialog", {
+      name: "About the ratings and types",
+    });
+    const terms = dialog.getByRole("term");
 
-    // A search with no results doesn't take the guide away or shorten it
-    await page
-      .getByPlaceholder("Search whisky names...")
-      .fill("Nothing is called this");
-    await expect(page.getByRole("status")).toContainText("Showing 0 of");
-    await guide.click();
+    await open.click();
     await expect(terms).toHaveText(whiskyTypes.map((type) => type.label));
-    await expect(page.getByRole("definition")).toHaveText(
+    await expect(dialog.getByRole("definition")).toHaveText(
       whiskyTypes.map((type) => type.description),
     );
-    await expect(terms.last()).toBeVisible();
     await expect(
-      page.getByText("Some of these categories overlap"),
+      dialog.getByText("Some of these categories overlap"),
     ).toBeVisible();
 
-    await guide.click();
-    await expect(terms.first()).toBeHidden();
+    await dialog.getByRole("button", { name: "Close modal" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("can tap a whisky's type to see what it means", async ({ page }) => {
