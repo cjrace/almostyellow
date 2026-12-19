@@ -238,19 +238,30 @@ describe("items on extra lists", () => {
     );
   });
 
-  test("cannot move to another list or the main list", async () => {
-    await assertFails(
+  test("can move to another list that exists, or the main list", async () => {
+    await assertSucceeds(
       updateDoc(doc(db(), "shoppingItems", itemId), {
         ...validChange.shoppingItems(),
         listId,
       }),
     );
-    await assertFails(
+    await assertSucceeds(
       updateDoc(doc(db(), "shoppingItems", listItemId), {
         ...validChange.shoppingItems(),
         listId: deleteField(),
       }),
     );
+  });
+
+  test("cannot move to a list that does not exist", async () => {
+    for (const id of [itemId, listItemId]) {
+      await assertFails(
+        updateDoc(doc(db(), "shoppingItems", id), {
+          ...validChange.shoppingItems(),
+          listId: "deleted-list",
+        }),
+      );
+    }
   });
 
   test("are deleted with their list in one batch", async () => {
