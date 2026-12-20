@@ -10,6 +10,7 @@ export const COLLECTIONS = [
   "cocktails",
   "uno",
   "unoGames",
+  "visitedCountries",
 ] as const;
 
 export type Json =

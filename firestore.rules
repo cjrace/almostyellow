@@ -143,6 +143,13 @@ service cloud.firestore {
       allow delete: if isAuthorized();
     }
 
+    // Public to read. Changes go through the server actions in
+    // src/services/worldmap.ts only.
+    match /visitedCountries/{code} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Private to authorised users
     match /shoppingItems/{id} {
       allow read: if isAuthorized();

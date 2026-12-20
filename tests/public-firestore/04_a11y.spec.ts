@@ -103,6 +103,48 @@ for (const scheme of schemes) {
       await expectNoUnexpectedAxeViolations(page);
     });
 
+    test("World map passes accessibility checks in one person's view, zoomed in, with a country picked", async ({
+      page,
+    }) => {
+      await page.goto("/worldmap?view=cam");
+      await page
+        .getByRole("combobox", { name: "Part of the world" })
+        .selectOption("europe");
+      await page.locator('circle[data-code="SM"]').click();
+      await expect(page.locator("#wm-details")).toHaveText(
+        "San Marino: Cam has been",
+      );
+      // Away from the map, the label stays where the click left it
+      await page.mouse.move(0, 0);
+      await expect(page.getByTestId("wm-picked")).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+
+      // And a label by the mouse pointer
+      // Germany, as France's box takes in its overseas regions
+      await page.locator('path[data-code="DE"]').hover();
+      await expect(page.locator("#wm-details")).toHaveText(
+        "Germany: neither of us has been yet",
+      );
+      await expectNoUnexpectedAxeViolations(page);
+
+      await page.getByRole("tab", { name: "List" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Cam's countries" }),
+      ).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+
+      await page.getByLabel("Find a country").fill("chile");
+      await expect(page.getByText("1 country matches")).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+
+      // And the map of where Cam has driven
+      await page.goto("/worldmap?view=drove");
+      await expect(page.getByRole("list", { name: "Key" })).toContainText(
+        "Cam has driven",
+      );
+      await expectNoUnexpectedAxeViolations(page);
+    });
+
     test("Cocktails pass accessibility checks with no search results", async ({
       page,
     }) => {

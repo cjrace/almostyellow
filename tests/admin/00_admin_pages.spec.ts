@@ -68,6 +68,7 @@ test("Redirected to login if tried to get to admin pages while not signed in", a
     "/admin/holidays",
     "/admin/whiskyjournal/add",
     "/admin/whiskyjournal/33675c13-6835-4cc8-b7de-2823b37ae78a/edit",
+    "/admin/worldmap",
     "/admin/films/add",
     "/admin/films/33675c13-6835-4cc8-b7de-2823b37ae78a/edit",
     "/admin/no-such-page",

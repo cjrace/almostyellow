@@ -15,7 +15,7 @@ test.describe("A visitor on the homepage", () => {
   }) => {
     await page.goto("/");
     const tiles = page.locator("main a");
-    await expect(tiles).toHaveCount(7);
+    await expect(tiles).toHaveCount(8);
 
     for (const tile of await tiles.all()) {
       const fits = await tile.evaluate((element) => {

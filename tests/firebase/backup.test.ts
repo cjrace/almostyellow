@@ -4,7 +4,13 @@ import { adminDb } from "@/firebase/admin";
 import { COLLECTIONS, exportSnapshot } from "../../scripts/backup/snapshot.mts";
 import { restoreSnapshot } from "../../scripts/backup/restore.mts";
 import { assertEmulatorEnvironment } from "./guard";
-import { cocktails, films, users, whiskies } from "./fixtures";
+import {
+  cocktails,
+  films,
+  users,
+  visitedCountries,
+  whiskies,
+} from "./fixtures";
 import { resetAndSeed } from "./seed";
 
 const { requireAuth } = vi.hoisted(() => ({ requireAuth: vi.fn() }));
@@ -77,6 +83,9 @@ describe("The daily backup", () => {
     );
     expect(Object.keys(snapshot.collections.uno)).toEqual(["scoreboard"]);
     expect(Object.keys(snapshot.collections.unoGames)).toEqual([gameId]);
+    expect(Object.keys(snapshot.collections.visitedCountries)).toEqual(
+      visitedCountries.map((country) => country.id).sort(),
+    );
 
     const talisker = snapshot.collections.whiskies[whiskies[0].id];
     expect(talisker.notes).toBe(whiskies[0].notes);

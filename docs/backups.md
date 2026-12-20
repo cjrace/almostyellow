@@ -4,13 +4,14 @@ A GitHub Actions workflow (`.github/workflows/backup.yml`) saves a copy of the p
 
 ## What is backed up
 
-| Collection  | Contents                                                      |
-| ----------- | ------------------------------------------------------------- |
-| `whiskies`  | Whisky journal entries, including notes and both timestamps   |
-| `films`     | The film list                                                 |
-| `cocktails` | Cocktail recipes                                              |
-| `uno`       | The Uno scoreboard, including the totals from before tracking |
-| `unoGames`  | Every live and historic Uno game                              |
+| Collection         | Contents                                                      |
+| ------------------ | ------------------------------------------------------------- |
+| `whiskies`         | Whisky journal entries, including notes and both timestamps   |
+| `films`            | The film list                                                 |
+| `cocktails`        | Cocktail recipes                                              |
+| `uno`              | The Uno scoreboard, including the totals from before tracking |
+| `unoGames`         | Every live and historic Uno game                              |
+| `visitedCountries` | The countries on the world map, and who has been              |
 
 Each snapshot is one JSON file holding every document by ID. Timestamps are saved as `{ "__timestamp": "<Firestore's own string>" }`, so nothing is lost to rounding.
 

@@ -9,6 +9,7 @@ import {
   IconBeach,
   IconGlass,
   IconMovie,
+  IconWorld,
 } from "@tabler/icons-react";
 
 export const metadata: Metadata = {
@@ -39,7 +40,12 @@ export default function Admin() {
             icon={<IconBeach />}
             title="Our holidays!"
             color="blue"
-            size="wide"
+          />
+          <Tile
+            href="/admin/worldmap"
+            icon={<IconWorld />}
+            title="Update the world map"
+            color="green"
           />
           <Tile
             href="/admin/whiskyjournal/add"

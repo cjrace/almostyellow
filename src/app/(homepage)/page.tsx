@@ -7,6 +7,7 @@ import {
   IconGlass,
   IconMovie,
   IconTool,
+  IconWorld,
 } from "@tabler/icons-react";
 import Header from "@/components/header";
 import Tile from "@/components/tile";
@@ -72,6 +73,14 @@ export default function Home() {
             description="When nobody can choose"
             color="teal"
             size="wide"
+          />
+          <Tile
+            href="/worldmap"
+            icon={<IconWorld />}
+            title="Where we've been"
+            description="The countries we've visited"
+            color="green"
+            size="big"
           />
           <Tile
             href="/tools"

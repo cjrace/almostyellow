@@ -31,6 +31,7 @@ Husky pre-commit hooks run Prettier automatically on staged files.
 CI (`.github/workflows/playwright.yml`) runs format, lint and unit tests, Firebase tests, and four Playwright shards in parallel. Each shard has its own emulators and 2 workers. A final job merges their reports and requires every shard to pass. `dep-comment.yml` tells Dependabot PRs to run `pnpm test` locally.
 
 `scripts/generate-card-svgs.mts` writes the card images in `public/images/cards`; rerun it after changing the card design.
+`scripts/generate-world-map.mts` writes the world map's country names, continents (from `countries-list`) and outlines in `src/worldmap/countries.ts` and `shapes.ts` (`node scripts/generate-world-map.mts`); rerun it after changing the projection, detail or names, and `tests/unit/worldmap.test.ts` checks the two files agree.
 `scripts/generate-uno-svgs.mts` does the same for the Uno faces in `public/images/uno` (`node scripts/generate-uno-svgs.mts`). `tests/unit/unogame_cards.test.ts` checks the images match the engine's cards.
 
 ## Dependencies
@@ -59,11 +60,11 @@ Screenshots for PR descriptions go on the long-lived `pr-assets` branch, in a fo
 
 - `src/app/` — Pages using App Router conventions
   - `(homepage)/` — Home page (route group, no URL segment)
-  - `admin/` — Protected admin area: whisky journal CRUD, film list CRUD, Chopin Liszt shopping list, holidays
-  - `cocktails/`, `films/`, `whiskyjournal/`, `games/`, `decisionmaker/` — Public-facing features
+  - `admin/` — Protected admin area: whisky journal CRUD, film list CRUD, world map countries, Chopin Liszt shopping list, holidays
+  - `cocktails/`, `films/`, `whiskyjournal/`, `worldmap/`, `games/`, `decisionmaker/` — Public-facing features
   - `games/` holds Boom Boom Pirate, Cow race, Irish Bingo, Red or Black, Snakes and Ladders, Suits, the Uno tracker, online Uno and the quiz buzzer. Both Uno pages and the buzzer use Firestore
 - `src/components/` — All React components in a flat structure (no subdirectories)
-- `src/services/` — Server-side data functions for the whisky journal, film list and cocktails, using Firestore through the Admin SDK
+- `src/services/` — Server-side data functions for the whisky journal, film list, world map and cocktails, using Firestore through the Admin SDK
 - `src/actions/` — Next.js server actions (`signInAction.ts`, `signOutAction.ts`, `firestoreTokenAction.ts`)
 - `src/styles/` — Global CSS, CSS modules, and the Mantine theme (`acalat.tsx`)
 
@@ -80,6 +81,12 @@ Screenshots for PR descriptions go on the long-lived `pr-assets` branch, in a fo
 ### Whisky journal and film list (Firestore)
 
 Both are public, so `src/services/whiskyjournal.ts` and `src/services/filmlist.ts` read the `whiskies` and `films` collections on the server with the Admin SDK. The pages keep their existing snake_case shapes; the whisky journal's `last_edited` comes from `updatedAt`, and film years are stored as numbers. Changes go through the same files as server actions. The Admin SDK skips the Security Rules, so these check the input against the same limits as `firestore.rules`, and check IDs with `src/firebase/ids.ts` before using them in a document path. Keep the two in step; `tests/firebase/whiskyjournal.test.ts` and `filmlist.test.ts` test the actions against the emulator.
+
+### World map (Firestore)
+
+`/worldmap` shows the countries Cam and Laura have been to, and `/admin/worldmap` changes them, grouped by continent with a filter for the countries neither has been to. Each country anyone has been to is a `visitedCountries/{code}` document (ISO 3166 alpha-2, with `XK` for Kosovo) holding `cam`, `laura`, `camDrove` (Cam has driven there) and `updatedAt`; a country nobody has been to has none. Driving means Cam has been, so `withMark` in `src/worldmap/visits.ts` ticks Cam when driving is ticked and clears driving when Cam is unticked, and documents saved before driving was kept read as not driven. `src/services/worldmap.ts` reads them on the server and changes them in a transaction, checking codes against the map's own list. The Security Rules let anyone read them but deny every browser write.
+
+The outlines are Natural Earth's 1:50m countries, simplified and drawn ahead of time by `scripts/generate-world-map.mts`, so the page needs no map library. It also writes the regions: the world down to 60° south, the whole globe (used instead once someone has been to Antarctica) and one per continent. `src/components/worldmapshapes.tsx` draws them on the server, keeping them out of the JavaScript bundle, with each country's code and status as data attributes. `src/components/worldmap.tsx` only changes the map's `data-view` (the `?view=` filter: combined, Cam, Laura, or where Cam drove, from each country's `data-drove`), `viewBox` (the `?region=` choice) and width (the zoom buttons, inside a frame that scrolls), and `src/styles/worldmap.module.css` colours countries from `data-view`. Phones held upright see the whole world at once; a continent gets a square frame, drawn wider than the screen, that starts on the countries visited there. Cam's, Laura's and shared countries are solid colours, easier to see than patterns at phone size: the site's own orange for Cam, yellow for Laura and blue for both. The page leads with the totals, and the key sits above the map. Pointing at a country shows a label by the mouse; tapping one keeps its label at the bottom of the map, and announces it. Countries too small to tap get a dot once someone has been there, and a tap within 12 pixels of a dot picks it. Driving has no colour of its own outside its view: a country's label says it, and the list marks it with a steering wheel. The `?show=list` view (`src/components/worldmaplist.tsx`) says the same in words, grouped by continent, with a search through every country, for anyone who can't rely on the colours, so keep the two in step. Keyboard and screen reader users get the same information from the list. The link to change the countries only shows when signed in.
 
 A whisky's type is stored in its `grain` field. `src/whiskyjournal/whiskytypes.ts` lists the types and their definitions for the forms, their validation and the journal's information dialog and badges, so add a type only there. The server and rules accept any text, and the journal shows a type that isn't listed as it is.
 
@@ -111,7 +118,7 @@ Online Uno at `/games/uno` (`src/components/uno.tsx`) shares the buzzer's rooms,
 
 ### Backups
 
-`.github/workflows/backup.yml` saves the collections anyone can read (`whiskies`, `films`, `cocktails`, `uno`, `unoGames`) to the public `cjrace/almostyellow-backups` repo every day, keeping the last 30 daily snapshots (a day's is only added when the data changed), 12 monthly and every yearly one. A run commits only when something changed, and a ruleset there blocks force pushes, so older snapshots stay in its history. `scripts/backup.mts` reads them over Firestore's REST API with no credential, so the Security Rules decide what it can see, and uses only `fetch`, so the workflow installs no packages. Its only secret is a deploy key for the backups repo. To back up another collection, make it publicly readable in `firestore.rules` and add it to `COLLECTIONS` in `scripts/backup/snapshot.mts`. `scripts/restore-backup.mts` loads a snapshot into the emulator only. See `docs/backups.md`.
+`.github/workflows/backup.yml` saves the collections anyone can read (`whiskies`, `films`, `cocktails`, `uno`, `unoGames`, `visitedCountries`) to the public `cjrace/almostyellow-backups` repo every day, keeping the last 30 daily snapshots (a day's is only added when the data changed), 12 monthly and every yearly one. A run commits only when something changed, and a ruleset there blocks force pushes, so older snapshots stay in its history. `scripts/backup.mts` reads them over Firestore's REST API with no credential, so the Security Rules decide what it can see, and uses only `fetch`, so the workflow installs no packages. Its only secret is a deploy key for the backups repo. To back up another collection, make it publicly readable in `firestore.rules` and add it to `COLLECTIONS` in `scripts/backup/snapshot.mts`. `scripts/restore-backup.mts` loads a snapshot into the emulator only. See `docs/backups.md`.
 
 ### UI
 

@@ -10,6 +10,7 @@ import {
   shoppingItems,
   shoppingLists,
   users,
+  visitedCountries,
   whiskies,
 } from "./fixtures";
 
@@ -56,6 +57,7 @@ export async function resetAndSeed() {
     cocktails,
     shoppingItems,
     shoppingLists,
+    visitedCountries,
   };
   for (const [name, records] of Object.entries(collections)) {
     for (const { id, ...data } of records) {
