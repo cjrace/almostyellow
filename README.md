@@ -126,7 +126,7 @@ Set `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT` (for example `https://<site-code>.goatcou
 
 Keep individual pageview collection off in GoatCounter. Once a month, download the full aggregate JSON ZIP from the site's settings and save it in a private folder outside this repository, named by site and export date.
 
-Vercel Analytics and Speed Insights still run alongside GoatCounter for now, with the word counter excluded from both, so the two can be compared before Vercel's are removed.
+Vercel Analytics and Speed Insights have been removed, so GoatCounter is the only analytics on the site. Vercel's own Web Analytics and Speed Insights settings for the project can be turned off.
 
 ## Deployment
 

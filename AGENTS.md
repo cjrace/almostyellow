@@ -127,7 +127,7 @@ The homepage and admin page are grids of `Tile` links (`src/components/tile.tsx`
 
 ### Analytics
 
-Almost Yellow counts visits with hosted GoatCounter (`src/components/goatcounter.tsx`, `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT`; see the README's Analytics section). It is loaded only when that variable is set, so previews, local builds and tests send nothing. The test environment sets a fake endpoint and stubs the script in `tests/playwright.ts`. Vercel Analytics and Speed Insights run alongside it until they are removed in a follow-up.
+Almost Yellow counts visits with hosted GoatCounter (`src/components/goatcounter.tsx`, `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT`; see the README's Analytics section). It is loaded only when that variable is set, so previews, local builds and tests send nothing. The test environment sets a fake endpoint and stubs the script in `tests/playwright.ts`.
 
 Principles for any new feature or PR:
 
