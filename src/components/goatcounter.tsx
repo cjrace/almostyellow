@@ -35,7 +35,7 @@ export default function GoatCounter() {
     resetPageViewEvents();
   }, [pathname]);
 
-  // Every click on a link to another site is counted by hostname alone.
+  // Every click on a link to another site is counted, by its hostname and path.
   // trackEvent leaves out the admin pages and the word counter.
   useEffect(() => {
     if (!endpoint) return;

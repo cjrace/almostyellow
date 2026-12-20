@@ -14,10 +14,7 @@ import {
 import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
 import { toCsv } from "@/whiskyjournal/csv";
 import { WhiskyCard } from "@/components/whiskycard";
-import {
-  trackEventOncePerView,
-  type AnalyticsEvent,
-} from "@/components/analytics";
+import { trackEvent, trackEventOncePerView } from "@/components/analytics";
 import BackToTop from "@/components/backtotop";
 
 export interface Whisky {
@@ -34,11 +31,11 @@ export interface Whisky {
   notes: string;
 }
 
-// Sets a filter, and counts that it was used when it is set to something. The
-// event names the filter only, never the value chosen, and clearing sends none
-function usedFilter(
+// Sets a filter or the sort, and counts that one was used when it is set to
+// something. Which filter and its value are never sent, and clearing sends none
+function counted(
+  event: "filter:whisky" | "sort:whisky",
   set: (value: string | null) => void,
-  event: AnalyticsEvent,
 ) {
   return (value: string | null) => {
     set(value);
@@ -62,6 +59,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
 
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
+    if (event.target.value.trim()) trackEventOncePerView("search:whisky");
   };
 
   const filteredWhiskyData = whiskies.filter((whisky) => {
@@ -137,6 +135,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
   ];
 
   const exportToCSV = () => {
+    trackEvent("download:whisky");
     const headers = [
       "Last Edited",
       "Whisky ID",
@@ -205,7 +204,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select whisky type"
                 data={grainOptions}
                 value={grainFilter}
-                onChange={usedFilter(setGrainFilter, "filter:whisky-grain")}
+                onChange={counted("filter:whisky", setGrainFilter)}
                 clearable
               />
               <Select
@@ -213,10 +212,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select distillery"
                 data={distilleryOptions}
                 value={distilleryFilter}
-                onChange={usedFilter(
-                  setDistilleryFilter,
-                  "filter:whisky-distillery",
-                )}
+                onChange={counted("filter:whisky", setDistilleryFilter)}
                 clearable
               />
               <Select
@@ -224,7 +220,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select rating"
                 data={ratingOptions}
                 value={ratingFilter}
-                onChange={usedFilter(setRatingFilter, "filter:whisky-rating")}
+                onChange={counted("filter:whisky", setRatingFilter)}
                 clearable
               />
               <Select
@@ -236,7 +232,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                   { value: "3", label: "Over £85 a bottle" },
                 ]}
                 value={priceFilter}
-                onChange={usedFilter(setPriceFilter, "filter:whisky-price")}
+                onChange={counted("filter:whisky", setPriceFilter)}
                 clearable
               />
               <Select
@@ -244,10 +240,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select region"
                 data={countryRegionOptions}
                 value={countryRegionFilter}
-                onChange={usedFilter(
-                  setCountryRegionFilter,
-                  "filter:whisky-region",
-                )}
+                onChange={counted("filter:whisky", setCountryRegionFilter)}
                 clearable
               />
               <Select
@@ -255,7 +248,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select sorting option"
                 data={sortOptions}
                 value={sortOption}
-                onChange={setSortOption}
+                onChange={counted("sort:whisky", setSortOption)}
                 clearable
               />
             </Group>
