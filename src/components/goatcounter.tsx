@@ -40,6 +40,9 @@ export default function GoatCounter() {
   useEffect(() => {
     if (!endpoint) return;
     const onClick = (e: MouseEvent) => {
+      // A middle click opens the link in a new tab, and fires auxclick rather
+      // than click. Other buttons do not follow it
+      if (e.type === "auxclick" && e.button !== 1) return;
       const link = (e.target as Element | null)?.closest("a[href]");
       const href = link?.getAttribute("href");
       if (!href) return;
@@ -47,8 +50,10 @@ export default function GoatCounter() {
       if (name) trackEvent(name);
     };
     document.addEventListener("click", onClick);
+    document.addEventListener("auxclick", onClick);
     return () => {
       document.removeEventListener("click", onClick);
+      document.removeEventListener("auxclick", onClick);
     };
   }, [endpoint]);
 

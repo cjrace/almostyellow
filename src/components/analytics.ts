@@ -104,32 +104,33 @@ let sentThisView = new Set<AnalyticsEvent>();
 const withoutQuery = new WeakSet<object>();
 
 // Counts with GoatCounter, without the query string. Every page view and event
-// goes through here. Returns false, sending nothing, if the script has not
-// loaded or has no get_data to wrap.
+// goes through here. Returns false if nothing was counted: the script has not
+// loaded, has no get_data to wrap, or threw. Analytics must never get in the
+// way, so it does not throw.
 export function countWithoutQuery(vars: CountVars) {
-  const counter = window.goatcounter;
-  const getData = counter?.get_data;
-  if (!counter?.count || !getData) return false;
-  if (!withoutQuery.has(getData)) {
-    const wrapped = (v: CountVars) => ({ ...getData(v), q: "" });
-    withoutQuery.add(wrapped);
-    counter.get_data = wrapped;
+  try {
+    const counter = window.goatcounter;
+    const getData = counter?.get_data;
+    if (!counter?.count || !getData) return false;
+    if (!withoutQuery.has(getData)) {
+      const wrapped = (v: CountVars) => ({ ...getData(v), q: "" });
+      withoutQuery.add(wrapped);
+      counter.get_data = wrapped;
+    }
+    counter.count(vars);
+    return true;
+  } catch {
+    // A blocked or broken script is ignored
+    return false;
   }
-  counter.count(vars);
-  return true;
 }
 
 function scriptReady() {
   return !!window.goatcounter?.count;
 }
 
-// Analytics must never get in the way, so any failure is ignored.
 function send(name: AnalyticsEvent) {
-  try {
-    countWithoutQuery({ path: name, title: name, event: true });
-  } catch {
-    // A blocked or broken script is ignored
-  }
+  countWithoutQuery({ path: name, title: name, event: true });
 }
 
 export function trackEvent(name: AnalyticsEvent) {

@@ -279,6 +279,14 @@ describe("The query string", () => {
     expect(script.get_data).toBe(wrapped);
   });
 
+  it("does not throw when the script does, for a page view", async () => {
+    const { countWithoutQuery } = await load();
+    fakeWindow("/films", () => {
+      throw new Error("storage is blocked");
+    });
+    expect(countWithoutQuery({ path: "/films" })).toBe(false);
+  });
+
   it("sends nothing if the script has no get_data to wrap", async () => {
     const { countWithoutQuery, trackEvent } = await load();
     const count = newCount();

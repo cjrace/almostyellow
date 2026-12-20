@@ -118,7 +118,7 @@ A second kind of event says that a filter was used, to answer which filters are 
 | Films          | `filter:film-imdb`, `filter:film-watched`, `filter:film-jar`                                                             |
 | Cocktails      | `filter:cocktail-spirit`, for any spirit but "All spirits"                                                               |
 
-A third kind says that a link to another site was clicked. Every such link counts, with no list to keep up to date: the event is `outbound:` and the hostname alone, with any leading `www.` removed, such as `outbound:github.com`. The path, query string and fragment are never used. Links on this site, `mailto:` and `tel:` links, and links to the same site with or without `www.` send nothing. The listener is in `goatcounter.tsx`, and like every event it sends nothing from the admin pages or the word counter.
+A third kind says that a link to another site was clicked. Every such link counts, whether clicked or middle-clicked, with no list to keep up to date: the event is `outbound:` and the hostname alone, with any leading `www.` removed, such as `outbound:github.com`. The path, query string and fragment are never used. Links on this site, `mailto:` and `tel:` links, and links to the same site with or without `www.` send nothing. The listener is in `goatcounter.tsx`, and like every event it sends nothing from the admin pages or the word counter.
 
 GoatCounter's session handling can count a repeated event from the same visitor only once; its `no_session` option, which these calls leave unset, counts every one. Read the totals as roughly how many people started each game, not every round.
 

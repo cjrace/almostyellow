@@ -32,6 +32,18 @@ test.describe("outbound link events", () => {
     expect(await hits(page)).toEqual(["/"]);
   });
 
+  test("counts a middle click, but not a right click", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => hits(page)).toEqual(["/"]);
+    const link = page
+      .locator('a[href="https://github.com/cjrace/almostyellow"]')
+      .first();
+    await link.dispatchEvent("auxclick", { button: 2 });
+    expect(await events(page)).toEqual([]);
+    await link.dispatchEvent("auxclick", { button: 1 });
+    await expect.poll(() => events(page)).toEqual(["outbound:github.com"]);
+  });
+
   test("sends nothing for an internal link", async ({ page }) => {
     await page.goto("/");
     await expect.poll(() => hits(page)).toEqual(["/"]);
