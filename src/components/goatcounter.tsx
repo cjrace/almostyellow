@@ -6,7 +6,9 @@ import Script from "next/script";
 import {
   flushQueuedEvents,
   isTrackedPath,
+  outboundEvent,
   resetPageViewEvents,
+  trackEvent,
 } from "@/components/analytics";
 
 // One page view per navigation, sent by hand so the path is the pathname
@@ -33,6 +35,23 @@ export default function GoatCounter() {
   useEffect(() => {
     resetPageViewEvents();
   }, [pathname]);
+
+  // Every click on a link to another site is counted by hostname alone.
+  // trackEvent leaves out the admin pages and the word counter.
+  useEffect(() => {
+    if (!endpoint) return;
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest("a[href]");
+      const href = link?.getAttribute("href");
+      if (!href) return;
+      const name = outboundEvent(href, window.location.hostname);
+      if (name) trackEvent(name);
+    };
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("click", onClick);
+    };
+  }, [endpoint]);
 
   if (!endpoint) return null;
   return (

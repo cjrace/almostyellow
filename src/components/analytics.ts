@@ -4,6 +4,7 @@
 //
 // An event is a fixed name from the list below, with nothing variable in it:
 // no user input, room codes, names, titles, IDs, chosen filter values or URLs.
+// The one exception is outbound:<hostname>, which carries a hostname only.
 // Names are lower-case, hyphenated and shaped area:detail.
 
 declare global {
@@ -35,7 +36,36 @@ export const ALLOWED_EVENTS = [
   "filter:cocktail-spirit",
 ] as const;
 
-export type AnalyticsEvent = (typeof ALLOWED_EVENTS)[number];
+// A click on a link to another site: outbound:<hostname>, with no leading
+// www. and nothing from the path, query or fragment. The list above is for
+// names fixed in advance; these are checked against the hostname pattern.
+export type OutboundEvent = `outbound:${string}`;
+export type AnalyticsEvent = (typeof ALLOWED_EVENTS)[number] | OutboundEvent;
+
+const HOSTNAME = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;
+
+function isAllowed(name: string) {
+  if ((ALLOWED_EVENTS as readonly string[]).includes(name)) return true;
+  return name.startsWith("outbound:") && HOSTNAME.test(name.slice(9));
+}
+
+// The event for a link that leaves this site, or null for any other link
+export function outboundEvent(
+  href: string,
+  currentHostname: string,
+): OutboundEvent | null {
+  try {
+    const url = new URL(href, `https://${currentHostname}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === currentHostname.toLowerCase().replace(/^www\./, "")) {
+      return null;
+    }
+    return HOSTNAME.test(host) ? `outbound:${host}` : null;
+  } catch {
+    return null;
+  }
+}
 
 // Everything is counted except the admin pages.
 export function isTrackedPath(pathname: string) {
@@ -78,7 +108,7 @@ export function trackEvent(name: AnalyticsEvent) {
     if (typeof window === "undefined") return;
     // Without the setting (previews, local builds, tests) nothing is sent
     if (!process.env.NEXT_PUBLIC_GOATCOUNTER_ENDPOINT) return;
-    if (!(ALLOWED_EVENTS as readonly string[]).includes(name)) return;
+    if (!isAllowed(name)) return;
     if (!canSendEvents(window.location.pathname)) return;
     if (scriptReady()) send(name);
     else if (queued.length < MAX_QUEUED) queued.push(name);

@@ -105,12 +105,24 @@ describe("trackEvent", () => {
       "game-start:room-ABCD",
       "filter:whisky-grain:islay",
       "/game-start:uno",
+      "outbound:",
+      "outbound:example.com/path",
+      "outbound:example.com?q=1",
+      "outbound:https://example.com",
       "",
     ]) {
       trackEvent(name as never);
     }
     flushQueuedEvents();
     expect(count).not.toHaveBeenCalled();
+  });
+
+  it("sends an outbound event with a valid hostname", async () => {
+    const count = newCount();
+    fakeWindow("/", count);
+    const { trackEvent } = await load();
+    trackEvent("outbound:github.com");
+    expect(paths(count)).toEqual(["outbound:github.com"]);
   });
 
   it.each([
@@ -197,5 +209,35 @@ describe("trackEventOncePerView", () => {
     resetPageViewEvents();
     trackEventOncePerView("filter:film-jar");
     expect(count).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("outboundEvent", () => {
+  it.each([
+    [
+      "https://github.com/cjrace/almostyellow?tab=readme#top",
+      "outbound:github.com",
+    ],
+    ["http://Example.COM/a", "outbound:example.com"],
+    ["https://www.example.co.uk/", "outbound:example.co.uk"],
+    ["//cdn.example.org/x.js", "outbound:cdn.example.org"],
+  ])("turns %s into %s", async (href, expected) => {
+    const { outboundEvent } = await load();
+    expect(outboundEvent(href, "www.almostyellow.com")).toBe(expected);
+  });
+
+  it.each([
+    "/games/uno",
+    "games/uno?x=1",
+    "#top",
+    "https://almostyellow.com/tools",
+    "https://www.almostyellow.com/tools",
+    "mailto:someone@example.com",
+    "tel:+441234567890",
+    "javascript:void(0)",
+    "https://exa mple.com",
+  ])("ignores %s", async (href) => {
+    const { outboundEvent } = await load();
+    expect(outboundEvent(href, "almostyellow.com")).toBeNull();
   });
 });
