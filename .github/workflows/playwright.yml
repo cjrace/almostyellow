@@ -129,7 +129,7 @@ jobs:
         # Uno) are slower, so give each shard a share that takes about as
         # long. See "CI shards" in tests/README.md
         env:
-          PWTEST_SHARD_WEIGHTS: "191:124:138:144"
+          PWTEST_SHARD_WEIGHTS: "200:127:138:132"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

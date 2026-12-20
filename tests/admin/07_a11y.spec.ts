@@ -3,6 +3,13 @@ import { test, expect } from "../playwright";
 import { expectNoUnexpectedAxeViolations, schemes, useScheme } from "../axe";
 import { films, whiskies } from "../firebase/fixtures";
 import { signIn, submitLogin } from "./helpers";
+import {
+  addItemsToList,
+  createList,
+  openList,
+  shownOrder,
+  uniqueName,
+} from "./chopinliszt";
 
 // Fills in a fixture ID for pages with one in the path
 function url(route: string) {
@@ -293,43 +300,87 @@ test(
   "Items move without sliding when reduced motion is preferred",
   { tag: "@desktop" },
   async ({ page }) => {
-    const first = `Motion test ${randomUUID()}`;
-    const second = `Motion test ${randomUUID()}`;
-    await signIn(page);
-    await page.goto("/admin/chopinliszt");
-    await page.getByRole("button", { name: "Add new item(s)" }).click();
-    await page
-      .getByPlaceholder("Add new items, one per line...")
-      .fill(`${first}\n${second}`);
-    await page
-      .getByRole("button", { name: "Add item(s) and close modal" })
-      .click();
+    const list = uniqueName("Motion test");
+    const first = uniqueName("Bread");
+    const second = uniqueName("Cheese");
+    const names = [first, second];
+    await openList(page);
+    await createList(page, list);
+    await addItemsToList(page, list, ...names);
 
-    // Wait for the add dialog to give focus back before using the handle
     await expect(page.locator("#add-items")).toBeFocused();
-    const move = page.getByRole("button", { name: `Move ${second}` });
-    const sliding = page.locator('main div[style*="transform 200ms"]');
-    const pickUp = async () => {
+    const region = page.getByRole("region", { name: `${list} 2 to get` });
+    const move = region.getByRole("button", { name: `Move ${second}` });
+    const status = region.getByRole("status").filter({ hasText: second });
+
+    for (const [reducedMotion, key, position, order] of [
+      ["no-preference", "ArrowUp", 1, [second, first]],
+      ["reduce", "ArrowDown", 2, names],
+    ] as const) {
+      await page.emulateMedia({ reducedMotion });
       await move.focus();
       await page.keyboard.press("Space");
       await expect(move).toHaveAttribute("aria-pressed", "true");
-    };
-    await pickUp();
-    await expect(sliding).not.toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(move).not.toHaveAttribute("aria-pressed", "true");
 
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await pickUp();
-    await page.keyboard.press("ArrowUp");
-    await expect(
-      page.getByRole("status").filter({ hasText: `${second} is at` }),
-    ).toHaveCount(1);
-    await expect(sliding).toHaveCount(0);
-    await page.keyboard.press("Escape");
+      // Record a real slide even if it finishes before Playwright can check.
+      const motion = await region.evaluateHandle((element) => {
+        const controller = new AbortController();
+        let slid = false;
+        element.addEventListener(
+          "transitionrun",
+          (event) => {
+            if (
+              event instanceof TransitionEvent &&
+              event.propertyName === "transform"
+            )
+              slid = true;
+          },
+          { signal: controller.signal },
+        );
+        return {
+          hasSlid: () => slid,
+          stop: () => {
+            controller.abort();
+          },
+        };
+      });
+      try {
+        await page.keyboard.press(key);
+        await expect(status).toHaveText(
+          `${second} is at ${String(position)} of 2.`,
+        );
+        if (reducedMotion === "no-preference") {
+          await expect
+            .poll(() => motion.evaluate((value) => value.hasSlid()))
+            .toBe(true);
+        }
+        await page.keyboard.press("Space");
+        await expect.poll(() => shownOrder(page, names)).toEqual(order);
+        // Give the browser a frame to report any transition from the drop.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  resolve();
+                });
+              });
+            }),
+        );
+        expect(await motion.evaluate((value) => value.hasSlid())).toBe(
+          reducedMotion === "no-preference",
+        );
+      } finally {
+        await motion.evaluate((value) => {
+          value.stop();
+        });
+        await motion.dispose();
+      }
+    }
 
-    await page.getByRole("button", { name: `Delete ${first}` }).click();
-    await page.getByRole("button", { name: `Delete ${second}` }).click();
+    await page.getByRole("button", { name: `Options for ${list}` }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete list" }).click();
   },
 );
 
