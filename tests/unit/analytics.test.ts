@@ -121,7 +121,8 @@ describe("trackEvent", () => {
       "filter:whisky-grain:islay",
       "/game-start:uno",
       "outbound:",
-      "outbound:example.com/path",
+      "outbound:example.com/a b",
+      "outbound:/path",
       "outbound:example.com?q=1",
       "outbound:https://example.com",
       "",
@@ -231,11 +232,12 @@ describe("outboundEvent", () => {
   it.each([
     [
       "https://github.com/cjrace/almostyellow?tab=readme#top",
-      "outbound:github.com",
+      "outbound:github.com/cjrace/almostyellow",
     ],
-    ["http://Example.COM/a", "outbound:example.com"],
+    ["http://Example.COM/A/b/", "outbound:example.com/A/b"],
     ["https://www.example.co.uk/", "outbound:example.co.uk"],
-    ["//cdn.example.org/x.js", "outbound:cdn.example.org"],
+    [`https://example.com/${"a".repeat(300)}`, "outbound:example.com"],
+    ["//cdn.example.org/x.js", "outbound:cdn.example.org/x.js"],
   ])("turns %s into %s", async (href, expected) => {
     const { outboundEvent } = await load();
     expect(outboundEvent(href, "www.almostyellow.com")).toBe(expected);
