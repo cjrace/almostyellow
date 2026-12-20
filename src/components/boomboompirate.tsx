@@ -23,6 +23,7 @@ import {
 } from "@tabler/icons-react";
 import styles from "@/styles/boomboom.module.css";
 import { JSX } from "react";
+import { trackEvent } from "@/components/analytics";
 
 const generateRandomRope = (totalRopes: number) => {
   return Math.floor(Math.random() * totalRopes);
@@ -151,6 +152,7 @@ const BoomBoomPirate = () => {
     setExplosionRope(generateRandomRope(totalRopes));
     ropeToFocusRef.current = 0;
     setGameInitialized(true);
+    trackEvent("game-start:boom-boom-pirate");
   };
 
   // Fewer, bigger ropes on a phone when there's room for them

@@ -24,6 +24,7 @@ import { IconConfetti } from "@tabler/icons-react";
 import layout from "@/styles/cardgame.module.css";
 import cardStyles from "@/styles/playingcard.module.css";
 import bingo from "@/styles/irishbingo.module.css";
+import { trackEvent } from "@/components/analytics";
 
 // The card grows to fill the height left above the buttons. On phones Mr.
 // Tayto calls the card from a speech bubble, in the height the text takes
@@ -153,6 +154,8 @@ export default function IrishBingo() {
   // Function to draw a random card
   const drawCard = () => {
     if (mainDeck.length > 0) {
+      // There is no start button: a game begins with the first card called
+      if (drawnCards.length === 0) trackEvent("game-start:irish-bingo");
       // Shuffle the main deck
       const shuffledDeck = [...mainDeck].sort(() => Math.random() - 0.5);
 
