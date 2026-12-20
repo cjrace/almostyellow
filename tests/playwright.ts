@@ -46,11 +46,18 @@ export async function openSecondDevice(browser: Browser) {
 
 // Stands in for GoatCounter's script in every test. Page paths it is asked to
 // count go in window.__goatcounterHits, and event names in
-// window.__goatcounterEvents, so a test can check each on its own.
+// window.__goatcounterEvents, so a test can check each on its own. Like the
+// real script, it adds the page's query string through get_data, and what
+// would be sent is kept in window.__goatcounterQueries.
 export const goatcounterStub = `window.goatcounter = {
+  get_data(vars) {
+    return { p: vars.path, e: !!vars.event, q: location.search };
+  },
   count(vars) {
-    const list = vars.event ? "__goatcounterEvents" : "__goatcounterHits";
-    (window[list] ||= []).push(vars.path);
+    const data = window.goatcounter.get_data(vars);
+    const list = data.e ? "__goatcounterEvents" : "__goatcounterHits";
+    (window[list] ||= []).push(data.p);
+    (window.__goatcounterQueries ||= []).push(data.q);
   },
 };`;
 
@@ -75,6 +82,13 @@ export const goatcounterEvents = (page: Page) =>
     () =>
       (window as unknown as { __goatcounterEvents?: string[] })
         .__goatcounterEvents ?? [],
+  );
+
+export const goatcounterQueries = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __goatcounterQueries?: string[] })
+        .__goatcounterQueries ?? [],
   );
 
 export const test = base.extend({

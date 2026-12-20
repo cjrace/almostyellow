@@ -3,6 +3,7 @@ import {
   expect,
   goatcounterEvents as events,
   goatcounterHits as hits,
+  goatcounterQueries as queries,
 } from "../playwright";
 
 // The GoatCounter script is stubbed in tests/playwright.ts, which records the
@@ -14,6 +15,13 @@ test.describe("page view analytics", () => {
   }) => {
     await page.goto("/cocktails?filter=secret#top");
     await expect.poll(() => hits(page)).toEqual(["/cocktails"]);
+    expect(await queries(page)).toEqual([""]);
+  });
+
+  test("never sends the room code in an online Uno link", async ({ page }) => {
+    await page.goto("/games/uno?room=ABC123");
+    await expect.poll(() => hits(page)).toEqual(["/games/uno"]);
+    expect(await queries(page)).toEqual([""]);
   });
 
   test("counts each client-side navigation once", async ({ page }) => {

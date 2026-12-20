@@ -131,6 +131,7 @@ Almost Yellow counts visits with hosted GoatCounter (`src/components/goatcounter
 
 Principles for any new feature or PR:
 
+- **Send everything through `countWithoutQuery`** (`src/components/analytics.ts`). `count.js` otherwise adds the page's query string, which can hold a room code.
 - **Count as little as answers the question.** A page view is the pathname alone, never the query string or fragment. Do not record user input, free text, names, room codes, IDs, playback IDs, chosen filter values or full URLs, and do not add cookies or browser storage for analytics.
 - **Every new public page is counted automatically.** Put a new admin or signed-in page under `/admin` so `isTrackedPath` leaves it out. If a page handles private or typed content, as the word counter does, decide before merging whether it gets a plain page view or none, document why in the README, and cover it in a test.
 - **No other analytics.** Do not add another analytics or tracking SDK, pixel or third-party script. Changes to what is sent, or to the page view rules, go through this section and the README's Analytics section.

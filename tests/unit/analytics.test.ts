@@ -22,7 +22,7 @@ const paths = (count: ReturnType<typeof newCount>) =>
 function fakeWindow(pathname: string, count?: (vars: Vars) => void) {
   vi.stubGlobal("window", {
     location: { pathname },
-    goatcounter: count ? { count } : undefined,
+    goatcounter: count ? { count, get_data: () => ({}) } : undefined,
   });
 }
 
@@ -150,7 +150,7 @@ describe("trackEvent", () => {
     const count = newCount();
     vi.stubGlobal("window", {
       location: { pathname: "/games/uno" },
-      goatcounter: { count },
+      goatcounter: { count, get_data: () => ({}) },
     });
     flushQueuedEvents();
     flushQueuedEvents();
@@ -164,7 +164,7 @@ describe("trackEvent", () => {
     const count = newCount();
     vi.stubGlobal("window", {
       location: { pathname: "/games/uno" },
-      goatcounter: { count },
+      goatcounter: { count, get_data: () => ({}) },
     });
     flushQueuedEvents();
     expect(count).toHaveBeenCalledTimes(20);
@@ -239,5 +239,55 @@ describe("outboundEvent", () => {
   ])("ignores %s", async (href) => {
     const { outboundEvent } = await load();
     expect(outboundEvent(href, "almostyellow.com")).toBeNull();
+  });
+});
+
+describe("The query string", () => {
+  // As count.js does, count() asks window.goatcounter.get_data what to send
+  function fakeScript() {
+    const sent: object[] = [];
+    const script = {
+      get_data: (vars: Vars): object => ({ p: vars.path, q: "?room=ABC123" }),
+      count: (vars: Vars) => {
+        sent.push(script.get_data(vars));
+      },
+    };
+    vi.stubGlobal("window", {
+      location: { pathname: "/games/uno" },
+      goatcounter: script,
+    });
+    return { script, sent };
+  }
+
+  it("is emptied for page views and events", async () => {
+    const { countWithoutQuery, trackEvent } = await load();
+    const { sent } = fakeScript();
+    countWithoutQuery({ path: "/games/uno" });
+    trackEvent("game-start:uno");
+    expect(sent).toEqual([
+      { p: "/games/uno", q: "" },
+      { p: "game-start:uno", q: "" },
+    ]);
+  });
+
+  it("wraps get_data once, however much is counted", async () => {
+    const { countWithoutQuery } = await load();
+    const { script } = fakeScript();
+    countWithoutQuery({ path: "/" });
+    const wrapped = script.get_data;
+    countWithoutQuery({ path: "/films" });
+    expect(script.get_data).toBe(wrapped);
+  });
+
+  it("sends nothing if the script has no get_data to wrap", async () => {
+    const { countWithoutQuery, trackEvent } = await load();
+    const count = newCount();
+    vi.stubGlobal("window", {
+      location: { pathname: "/games/uno" },
+      goatcounter: { count },
+    });
+    expect(countWithoutQuery({ path: "/games/uno" })).toBe(false);
+    trackEvent("game-start:uno");
+    expect(count).not.toHaveBeenCalled();
   });
 });

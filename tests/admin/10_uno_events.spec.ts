@@ -3,6 +3,7 @@ import {
   expect,
   goatcounterEvents as events,
   goatcounterHits as hits,
+  goatcounterQueries as queries,
   openSecondDevice,
 } from "../playwright";
 import { signIn } from "./helpers";
@@ -36,6 +37,9 @@ test.describe("A host starting an online Uno round", () => {
           page.getByRole("list", { name: "Your hand, 7 cards" }),
         ).toBeVisible();
         await expect.poll(() => events(page)).toEqual(["game-start:uno"]);
+        // The address holds the room code, which neither request carries
+        expect(page.url()).toContain(`?room=${code}`);
+        expect(await queries(page)).toEqual(["", ""]);
       });
 
       await test.step("Then the guest, who only saw the round begin, sent nothing", async () => {

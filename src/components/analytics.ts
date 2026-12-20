@@ -7,10 +7,18 @@
 // The one exception is outbound:<hostname>, which carries a hostname only.
 // Names are lower-case, hyphenated and shaped area:detail.
 
+interface CountVars {
+  path: string;
+  title?: string;
+  event?: boolean;
+}
+
 declare global {
   interface Window {
     goatcounter?: {
-      count: (vars: { path: string; title?: string; event?: boolean }) => void;
+      count?: (vars: CountVars) => void;
+      // Builds what count() sends
+      get_data?: (vars: CountVars) => object;
     };
   }
 }
@@ -90,14 +98,35 @@ const MAX_QUEUED = 20;
 let queued: AnalyticsEvent[] = [];
 let sentThisView = new Set<AnalyticsEvent>();
 
+// count.js adds the page's query string to every request, as q, and that can
+// hold a room code. get_data is wrapped to empty it, and count.js leaves out
+// empty values.
+const withoutQuery = new WeakSet<object>();
+
+// Counts with GoatCounter, without the query string. Every page view and event
+// goes through here. Returns false, sending nothing, if the script has not
+// loaded or has no get_data to wrap.
+export function countWithoutQuery(vars: CountVars) {
+  const counter = window.goatcounter;
+  const getData = counter?.get_data;
+  if (!counter?.count || !getData) return false;
+  if (!withoutQuery.has(getData)) {
+    const wrapped = (v: CountVars) => ({ ...getData(v), q: "" });
+    withoutQuery.add(wrapped);
+    counter.get_data = wrapped;
+  }
+  counter.count(vars);
+  return true;
+}
+
 function scriptReady() {
-  return typeof window.goatcounter?.count === "function";
+  return !!window.goatcounter?.count;
 }
 
 // Analytics must never get in the way, so any failure is ignored.
 function send(name: AnalyticsEvent) {
   try {
-    window.goatcounter?.count({ path: name, title: name, event: true });
+    countWithoutQuery({ path: name, title: name, event: true });
   } catch {
     // A blocked or broken script is ignored
   }
