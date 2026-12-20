@@ -89,7 +89,7 @@ describe("trackEvent", () => {
     });
   });
 
-  it("asks for every game start to be counted, but not filters or links", async () => {
+  it("asks for every event to be counted, even from the same visit", async () => {
     const count = newCount();
     fakeWindow("/", count);
     const { ALLOWED_EVENTS, trackEvent } = await load();
@@ -98,9 +98,7 @@ describe("trackEvent", () => {
     }
     expect(count).toHaveBeenCalledTimes(ALLOWED_EVENTS.length + 1);
     for (const [vars] of count.mock.calls) {
-      expect(vars.no_session).toBe(
-        vars.path.startsWith("game-start:") ? true : undefined,
-      );
+      expect(vars.no_session).toBe(true);
     }
   });
 

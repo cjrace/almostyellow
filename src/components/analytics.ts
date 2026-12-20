@@ -131,13 +131,13 @@ function scriptReady() {
 }
 
 // GoatCounter counts a repeat from the same visit only once, unless told to
-// skip sessions. Every game start counts; filters and links stay once a visit.
+// skip sessions, so every event asks for that.
 function send(name: AnalyticsEvent) {
   countWithoutQuery({
     path: name,
     title: name,
     event: true,
-    ...(name.startsWith("game-start:") && { no_session: true }),
+    no_session: true,
   });
 }
 
