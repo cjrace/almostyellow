@@ -1,6 +1,7 @@
 import {
   test,
   expect,
+  stubGoatCounter,
   waitsForHydration,
   type Locator,
   type Request,
@@ -259,6 +260,7 @@ test.describe("Quiz host and guests", () => {
         isMobile: testInfo.project.use.isMobile,
         hasTouch: testInfo.project.use.hasTouch,
       });
+      await stubGoatCounter(context);
       const guest = waitsForHydration(await context.newPage());
       await context.route(
         (url) => url.pathname.endsWith("/accounts:signUp"),

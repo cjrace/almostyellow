@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import styles from "@/styles/cocktails.module.css";
 import CocktailBox from "@/components/cocktailbox";
+import { trackEventOncePerView } from "@/components/analytics";
 import { IconX } from "@tabler/icons-react";
 
 export interface Cocktail {
@@ -39,6 +40,9 @@ export default function Cocktails({ cocktails }: { cocktails: Cocktail[] }) {
   };
 
   const handleChange = (value: string) => {
+    // Counts that the filter was used, never which spirit
+    if (value !== "All spirits")
+      trackEventOncePerView("filter:cocktail-spirit");
     setSelectedSpirits(value === "All spirits" ? [] : [value]);
   };
 
