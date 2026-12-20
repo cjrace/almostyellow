@@ -14,6 +14,7 @@ import {
 import { FilmCard, Film } from "@/components/filmcard";
 import { useState } from "react";
 import BackToTop from "@/components/backtotop";
+import { trackEventOncePerView } from "@/components/analytics";
 import { useClipboard } from "@mantine/hooks";
 import { IconCopy, IconDownload, IconX } from "@tabler/icons-react";
 
@@ -140,6 +141,7 @@ export default function FilmList({ films }: { films: Film[] }) {
                 data={imdbOptions}
                 value={imdbFilter !== null ? imdbFilter.toString() : null}
                 onChange={(value) => {
+                  if (value !== null) trackEventOncePerView("filter:film-imdb");
                   setImdbFilter(
                     value === "true" ? true : value === "false" ? false : null,
                   );
@@ -151,6 +153,8 @@ export default function FilmList({ films }: { films: Film[] }) {
                 data={watchedOptions}
                 value={watchedFilter !== null ? watchedFilter.toString() : null}
                 onChange={(value) => {
+                  if (value !== null)
+                    trackEventOncePerView("filter:film-watched");
                   setWatchedFilter(
                     value === "true" ? true : value === "false" ? false : null,
                   );
@@ -162,6 +166,7 @@ export default function FilmList({ films }: { films: Film[] }) {
                 data={jarOptions}
                 value={jarFilter !== null ? jarFilter.toString() : null}
                 onChange={(value) => {
+                  if (value !== null) trackEventOncePerView("filter:film-jar");
                   setJarFilter(
                     value === "true" ? true : value === "false" ? false : null,
                   );

@@ -110,6 +110,14 @@ One event is sent when a game round starts, to answer which games get played. Th
 - Red or Black and Irish Bingo have no start button, so the event is sent for the first card drawn from each deck, including the first card after "Shuffle new deck".
 - The Uno score tracker, including "Start new game", and the quiz buzzer send no events.
 
+A second kind of event says that a filter was used, to answer which filters are worth keeping. It names the filter only, never the value chosen, and is sent once for each page view however often the filter is changed. Clearing a filter, "Clear All Filters", sorting and the search boxes send nothing.
+
+| Page           | Events                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Whisky journal | `filter:whisky-grain`, `filter:whisky-distillery`, `filter:whisky-rating`, `filter:whisky-price`, `filter:whisky-region` |
+| Films          | `filter:film-imdb`, `filter:film-watched`, `filter:film-jar`                                                             |
+| Cocktails      | `filter:cocktail-spirit`, for any spirit but "All spirits"                                                               |
+
 GoatCounter's session handling can count a repeated event from the same visitor only once; its `no_session` option, which these calls leave unset, counts every one. Read the totals as roughly how many people started each game, not every round.
 
 Set `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT` (for example `https://<site-code>.goatcounter.com/count`) in Vercel for Production only. Without it, previews, local builds and the tests load nothing; the test environment sets a fake endpoint and stubs the script.
