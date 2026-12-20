@@ -14,6 +14,7 @@ interface Vars {
   path: string;
   title?: string;
   event?: boolean;
+  no_session?: boolean;
 }
 const newCount = () => vi.fn<(vars: Vars) => void>();
 const paths = (count: ReturnType<typeof newCount>) =>
@@ -84,7 +85,23 @@ describe("trackEvent", () => {
       path: "game-start:uno",
       title: "game-start:uno",
       event: true,
+      no_session: true,
     });
+  });
+
+  it("asks for every game start to be counted, but not filters or links", async () => {
+    const count = newCount();
+    fakeWindow("/", count);
+    const { ALLOWED_EVENTS, trackEvent } = await load();
+    for (const name of [...ALLOWED_EVENTS, "outbound:github.com"] as const) {
+      trackEvent(name);
+    }
+    expect(count).toHaveBeenCalledTimes(ALLOWED_EVENTS.length + 1);
+    for (const [vars] of count.mock.calls) {
+      expect(vars.no_session).toBe(
+        vars.path.startsWith("game-start:") ? true : undefined,
+      );
+    }
   });
 
   it("does nothing without the endpoint setting", async () => {

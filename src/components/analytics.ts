@@ -11,6 +11,7 @@ interface CountVars {
   path: string;
   title?: string;
   event?: boolean;
+  no_session?: boolean;
 }
 
 declare global {
@@ -129,8 +130,15 @@ function scriptReady() {
   return !!window.goatcounter?.count;
 }
 
+// GoatCounter counts a repeat from the same visit only once, unless told to
+// skip sessions. Every game start counts; filters and links stay once a visit.
 function send(name: AnalyticsEvent) {
-  countWithoutQuery({ path: name, title: name, event: true });
+  countWithoutQuery({
+    path: name,
+    title: name,
+    event: true,
+    ...(name.startsWith("game-start:") && { no_session: true }),
+  });
 }
 
 export function trackEvent(name: AnalyticsEvent) {
