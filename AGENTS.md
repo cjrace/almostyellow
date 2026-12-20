@@ -111,7 +111,7 @@ Online Uno at `/games/uno` (`src/components/uno.tsx`) shares the buzzer's rooms,
 
 ### Backups
 
-`.github/workflows/backup.yml` saves the collections anyone can read (`whiskies`, `films`, `cocktails`, `uno`, `unoGames`) to the private `cjrace/almostyellow-backups` repo every day, keeping 30 daily and 12 monthly snapshots in a single force-pushed commit. `scripts/backup.mts` reads them over Firestore's REST API with no credential, so the Security Rules decide what it can see, and uses only `fetch`, so the workflow installs no packages. Its only secret is a deploy key for the backups repo. To back up another collection, make it publicly readable in `firestore.rules` and add it to `COLLECTIONS` in `scripts/backup/snapshot.mts`. `scripts/restore-backup.mts` loads a snapshot into the emulator only. See `docs/backups.md`.
+`.github/workflows/backup.yml` saves the collections anyone can read (`whiskies`, `films`, `cocktails`, `uno`, `unoGames`) to the private `cjrace/almostyellow-backups` repo every day, keeping 30 daily, 12 monthly and every yearly snapshot in a single force-pushed commit. `scripts/backup.mts` reads them over Firestore's REST API with no credential, so the Security Rules decide what it can see, and uses only `fetch`, so the workflow installs no packages. Its only secret is a deploy key for the backups repo. To back up another collection, make it publicly readable in `firestore.rules` and add it to `COLLECTIONS` in `scripts/backup/snapshot.mts`. `scripts/restore-backup.mts` loads a snapshot into the emulator only. See `docs/backups.md`.
 
 ### UI
 

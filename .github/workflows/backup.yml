@@ -1,9 +1,9 @@
 name: Back up Firestore
 
 # Saves the public Firestore collections to the private almostyellow-backups
-# repo every day, keeping 30 daily and 12 monthly snapshots. It reads like an
-# anonymous browser, so it holds no Firebase credential, and installs no
-# packages. The deploy key can only push to the backups repo. See
+# repo every day, keeping 30 daily, 12 monthly and every yearly snapshot. It
+# reads like an anonymous browser, so it holds no Firebase credential, and
+# installs no packages. The deploy key can only push to the backups repo. See
 # docs/backups.md.
 on:
   schedule:

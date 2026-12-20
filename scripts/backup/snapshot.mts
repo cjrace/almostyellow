@@ -125,16 +125,18 @@ export function missingRecords(collections: Snapshot["collections"]) {
   return undefined;
 }
 
+// Yearly snapshots are never pruned
 export const KEEP_DAILY = 30;
 export const KEEP_MONTHLY = 12;
 
-// The files a snapshot taken on this date is saved as. Each month keeps its
-// latest snapshot.
+// The files a snapshot taken on this date is saved as. Each month and year
+// keeps its latest snapshot, which stops changing once it has ended.
 export function snapshotPaths(date: Date) {
   const day = date.toISOString().slice(0, 10);
   return {
     daily: `daily/${day}.json`,
     monthly: `monthly/${day.slice(0, 7)}.json`,
+    yearly: `yearly/${day.slice(0, 4)}.json`,
   };
 }
 

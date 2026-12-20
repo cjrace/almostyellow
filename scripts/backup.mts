@@ -1,5 +1,6 @@
 // Saves today's snapshot of the public Firestore collections into a folder,
-// then keeps only the newest 30 daily and 12 monthly snapshots. Run daily by
+// then keeps only the newest 30 daily and 12 monthly snapshots, and every
+// yearly one. Run daily by
 // .github/workflows/backup.yml. See docs/backups.md.
 //
 //   FIREBASE_PROJECT_ID=<project> node scripts/backup.mts <folder>
@@ -43,6 +44,7 @@ const paths = snapshotPaths(new Date());
 for (const [kind, keep] of [
   ["daily", KEEP_DAILY],
   ["monthly", KEEP_MONTHLY],
+  ["yearly", Infinity],
 ] as const) {
   const directory = path.join(folder, kind);
   await mkdir(directory, { recursive: true });
@@ -57,4 +59,4 @@ const counts = Object.entries(snapshot.collections)
     ([name, documents]) => `${name} ${String(Object.keys(documents).length)}`,
   )
   .join(", ");
-console.log(`Saved ${paths.daily} and ${paths.monthly}: ${counts}`);
+console.log(`Saved ${Object.values(paths).join(", ")}: ${counts}`);

@@ -13,6 +13,7 @@ describe("Backup file names", () => {
     expect(snapshotPaths(new Date("2026-12-31T23:59:00Z"))).toEqual({
       daily: "daily/2026-12-31.json",
       monthly: "monthly/2026-12.json",
+      yearly: "yearly/2026.json",
     });
   });
 });
@@ -47,6 +48,14 @@ describe("Backup retention", () => {
       "2025-12.json",
       "2025-11.json",
     ]);
+  });
+
+  test("never prunes yearly files", () => {
+    const names = Array.from(
+      { length: 50 },
+      (_, i) => `${String(2026 + i)}.json`,
+    );
+    expect(filesToPrune(names, Infinity)).toEqual([]);
   });
 
   test("ignores files that are not snapshots", () => {

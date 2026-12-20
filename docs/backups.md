@@ -23,7 +23,7 @@ To back up another collection, such as recipes, make it readable by anyone in `f
 
 ## How long backups are kept
 
-The backups repo holds `daily/YYYY-MM-DD.json` for the last 30 days and `monthly/YYYY-MM.json` for the last 12 months; each monthly file is that month's latest snapshot. Every run replaces the repo's history with a single commit, so a deleted record is gone from the backups once it has aged out of both. A run that changes nothing pushes nothing.
+The backups repo holds `daily/YYYY-MM-DD.json` for the last 30 days and `monthly/YYYY-MM.json` for the last 12 months, and `yearly/YYYY.json` for every year, which are never pruned. Each monthly and yearly file is that month's or year's latest snapshot, so it stops changing once the month or year has ended. Every run replaces the repo's history with a single commit, so a deleted record is gone from the backups once it has aged out of both. A run that changes nothing pushes nothing.
 
 ## Security
 
