@@ -20,6 +20,8 @@ Filled controls retain their original colours and white text/icons by design. `c
 
 ## Browser test fixtures
 
+`playwright.ts` stubs GoatCounter's script for every test and records the paths it is asked to count in `window.__goatcounterHits`. The build only includes GoatCounter when `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT` is set. `test-env.ts` sets a fake one for `pnpm test:e2e`, and the CI workflow sets the same in its build step, which runs `next build` itself. `public/12_analytics.spec.ts` checks that a load counts once without its query string, each client-side navigation counts once, and the admin pages count nothing.
+
 `confetti.ts` supplies a local replacement for the confetti script. It creates the same fixed credit badge only after activation, so the layout tests can check overlap, resizing and navigation without downloading the vendor's script. A permanent 40px bottom gap keeps controls above the badge, including in dialogs and drawers. Confetti tests cover representative scrolling pages and game layouts; the functional card-game journeys also check layout at the states where controls and alerts change, with that gap always present.
 
 Instruction tests also load the game pages without JavaScript to check their rules are present but hidden. Dialog focus after hydration is checked in the mobile game journeys. Reduced-motion tests use the browser clock to check suspense and cancellation without waiting for real turns.
@@ -100,7 +102,7 @@ If you write a test that imports a module like that, or one that changes `proces
 
 `unit/textcount.test.ts` checks the three counting methods, with and without spaces, including joined emoji, combining marks, non-Latin text and line endings. The information modal uses the same counting engine as the editor; the unit and browser tests both check its worked example.
 
-`public/09_word_counter.spec.ts` checks navigation, selection, method changes, compatibility messaging and offline use. Privacy checks look for distinctive input in request URLs, headers, bodies, browser logs and browser storage, and verify that reloading clears the editor. The counter does not load Vercel Analytics or Speed Insights on a direct visit. Send-time filters also exclude counter events when those scripts were loaded on another page. Browser tests exercise both filters after client navigation. Accessibility checks cover results and the information modal in both colour schemes.
+`public/09_word_counter.spec.ts` checks navigation, selection, method changes, compatibility messaging and offline use. Privacy checks look for distinctive input in request URLs, headers, bodies, browser logs and browser storage, and verify that reloading clears the editor. The counter does not load Vercel Analytics or Speed Insights on a direct visit. GoatCounter counts a plain page view of `/tools/word-counter` and nothing else; `public/12_analytics.spec.ts` checks that typing in the editor and changing the method send no further hits. Send-time filters also exclude counter events when those scripts were loaded on another page. Browser tests exercise both filters after client navigation. Accessibility checks cover results and the information modal in both colour schemes.
 
 ## Quiz buzzer
 
@@ -111,6 +113,10 @@ If you write a test that imports a module like that, or one that changes `proces
 Desktop Chrome accessibility checks cover the landing page and instructions in both colour schemes, plus host and player results and the end-room confirmation in the browser journey. The instruction dialog also checks keyboard dismissal and focus return. A held buzz request checks that confirming and recorded labels stay inside the circular cap, including a narrow viewport and 200% zoom.
 
 Windows WebKit reports stored cookies as `SameSite=None`, including cookies sent with `SameSite=Strict`, as covered by [Playwright's cookie tests](https://github.com/microsoft/playwright/blob/main/tests/library/browsercontext-cookies.spec.ts). The buzzer journey checks the emitted `SameSite=Strict` header on every browser and the stored `Strict` attribute on other platforms, including Linux CI. HttpOnly and path checks run on every browser.
+
+## Backups
+
+`firebase/backup.test.ts` reads the seeded emulator over REST with no credential, as the backup workflow does, and checks every public record is saved with its ID and timestamps, Uno events and leases are left out, an empty whisky journal or a missing Uno scoreboard or history is refused, and a restored snapshot matches the original exactly. `unit/backup_retention.test.ts` checks the file names, the 30 daily and 12 monthly limits, finding the newest snapshot, the safety checks, and the conversion of Firestore's REST values. See `docs/backups.md`.
 
 ## CI shards
 

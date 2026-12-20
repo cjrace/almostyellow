@@ -104,7 +104,7 @@ The spectator race at `/games/cowrace` (`src/components/cowrace.tsx`) needs no s
 
 ### Uno (Firestore)
 
-The Uno score tracker (`/games/uno-tracker`, `/games/uno-tracker/stats` and `/games/uno-tracker/history`) can be read by anyone, but only authorised users can score. Its logic is in `src/uno/` (model, controller and browser storage), and `src/services/uno.ts` holds the server actions. They use the `uno`, `unoGames` and `unoLeases` collections, which the Security Rules deny to browsers entirely. A service worker, `public/games/uno-tracker/sw.js`, caches the three pages for offline use. See `docs/uno.md` for how it works.
+The Uno score tracker (`/games/uno-tracker`, `/games/uno-tracker/stats` and `/games/uno-tracker/history`) can be read by anyone, but only authorised users can score. Its logic is in `src/uno/` (model, controller and browser storage), and `src/services/uno.ts` holds the server actions. They use the `uno`, `unoGames` and `unoLeases` collections. Browsers may read the scoreboard and games, for the backup, but the Security Rules deny every browser write and any read of events or leases. A service worker, `public/games/uno-tracker/sw.js`, caches the three pages for offline use. See `docs/uno.md` for how it works.
 
 ### Quiz buzzer (Firestore)
 
@@ -115,6 +115,10 @@ Rooms expire after six hours. Authorised room creation performs bounded cleanup 
 ### Online Uno (Firestore)
 
 Online Uno at `/games/uno` (`src/components/uno.tsx`) shares the buzzer's rooms, guest sign-in, expiry and cleanup in `src/rooms/`, told apart by a `game` field on the room. Host actions (start, remove, end round, end room, save to tracker) are in `src/actions/unoroom.ts` and require an authorised session and room ownership. Guest commands go to `src/app/api/uno/route.ts`, with Uno-only cookies, UIDs and token claims, so a buzzer sign-in does nothing in an Uno room. `src/unogame/engine/` is a pure rules engine, and `src/unogame/service.ts` runs it inside Firestore transactions. The full round stays in `roomPrivate`; each player can read only their own hand in `roomHands`, and finished rounds are kept for seven days in `roomResults`. Browser writes are denied. A room of two players can be saved to the Uno tracker as one historic game. A shared room link shows `public/images/uno-challenge.jpg` (1200 by 630, under 300 KB for WhatsApp), set through the optional image argument of `pageMetadata`. See `docs/unogame.md`.
+
+### Backups
+
+`.github/workflows/backup.yml` saves the collections anyone can read (`whiskies`, `films`, `cocktails`, `uno`, `unoGames`) to the public `cjrace/almostyellow-backups` repo every day, keeping the last 30 daily snapshots (a day's is only added when the data changed), 12 monthly and every yearly one. A run commits only when something changed, and a ruleset there blocks force pushes, so older snapshots stay in its history. `scripts/backup.mts` reads them over Firestore's REST API with no credential, so the Security Rules decide what it can see, and uses only `fetch`, so the workflow installs no packages. Its only secret is a deploy key for the backups repo. To back up another collection, make it publicly readable in `firestore.rules` and add it to `COLLECTIONS` in `scripts/backup/snapshot.mts`. `scripts/restore-backup.mts` loads a snapshot into the emulator only. See `docs/backups.md`.
 
 ### UI
 
@@ -127,6 +131,19 @@ The homepage and admin page are grids of `Tile` links (`src/components/tile.tsx`
 `Header` puts the page's title on one row with the back links and buttons: pass the `<Title>` as its `title` prop rather than putting one in `main`. The Uno tracker and the quiz buzzer are the exceptions: their title sits with live controls inside the page. Its buttons use `.control` in `src/styles/header.module.css`: a grey outline and glow that turn orange on hover and focus. Pass `crumbs` as usual: a trail of only Home and the current page shows as a square home button instead. The title stays on that row on a portrait phone too, where the buttons fold into a menu and the current page is left out of the breadcrumbs; a long title wraps within its column.
 
 `src/styles/global.css` reserves a permanent `2.5rem` bottom gap for the confetti credit, including in dialogs and drawers. Screen-filling games use `--site-frame-bottom` so their controls fit above it; fixed controls use `--confetti-gap`.
+
+### Analytics
+
+Almost Yellow counts visits with hosted GoatCounter (`src/components/goatcounter.tsx`, `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT`; see the README's Analytics section). It is loaded only when that variable is set, so previews, local builds and tests send nothing. The test environment sets a fake endpoint and stubs the script in `tests/playwright.ts`. Vercel Analytics and Speed Insights run alongside it until they are removed in a follow-up.
+
+Principles for any new feature or PR:
+
+- **Count as little as answers the question.** A page view is the pathname alone, never the query string or fragment. Do not record user input, free text, names, room codes, IDs, playback IDs, chosen filter values or full URLs, and do not add cookies or browser storage for analytics.
+- **Every new public page is counted automatically.** Put a new admin or signed-in page under `/admin` so `isTrackedPath` leaves it out. If a page handles private or typed content, as the word counter does, decide before merging whether it gets a plain page view or none, document why in the README, and cover it in a test.
+- **No other analytics.** Do not add another analytics or tracking SDK, pixel or third-party script. Changes to what is sent, or to the page view rules, go through this section and the README's Analytics section.
+- **Events are opt-in and fixed.** A custom event (a game started, a filter used) needs a stated question it answers. It is a name from the allowed list in the one shared helper, with nothing variable in it, and it needs a unit test for the helper and a browser test that the right name is sent and nothing else. Never send events from `/admin` pages or the word counter.
+- **Say what changed.** State the analytics impact in the PR description, including "none", and update the README's Analytics section and `tests/README.md` when the rules, events or exclusions change.
+- **Keep the app working without it.** Analytics must never block rendering, throw or delay an action. A blocked or failed GoatCounter script is ignored.
 
 ### Tests
 

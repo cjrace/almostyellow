@@ -116,6 +116,9 @@ jobs:
         # Served over http://localhost, see next.config.ts and tests/test-env.ts
         env:
           SERVED_OVER_HTTP: "true"
+          # A fake endpoint makes the build include GoatCounter, which the tests
+          # stub (tests/playwright.ts), as in tests/test-env.ts. Nothing is sent
+          NEXT_PUBLIC_GOATCOUNTER_ENDPOINT: https://test.goatcounter.example/count
       - name: Save Next.js build cache
         if: matrix.shard == 1 && steps.nextjs-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
