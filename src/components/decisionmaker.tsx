@@ -13,6 +13,7 @@ import { useForm } from "@mantine/form";
 import { useReducedMotion } from "@mantine/hooks";
 import classes from "@/styles/textarea.module.css";
 import playConfetti from "@/components/playconfetti";
+import { trackEvent } from "@/components/analytics";
 
 interface DecisionOptions {
   options: string;
@@ -59,6 +60,7 @@ export default function DecisionMaker() {
       if (options.length > 0) {
         const randomIndex = Math.floor(Math.random() * options.length);
         setChosenOption(options[randomIndex]);
+        trackEvent("decision:made");
         playConfetti();
       }
 

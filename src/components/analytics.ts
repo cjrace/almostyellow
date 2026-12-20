@@ -4,13 +4,14 @@
 //
 // An event is a fixed name from the list below, with nothing variable in it:
 // no user input, room codes, names, titles, IDs, chosen filter values or URLs.
-// The one exception is outbound:<hostname>, which carries a hostname only.
+// The one exception is outbound:<link>, for links the site itself contains.
 // Names are lower-case, hyphenated and shaped area:detail.
 
 interface CountVars {
   path: string;
   title?: string;
   event?: boolean;
+  no_session?: boolean;
 }
 
 declare global {
@@ -32,29 +33,46 @@ export const ALLOWED_EVENTS = [
   "game-start:red-or-black",
   "game-start:irish-bingo",
   "game-start:cow-race",
-  // A filter was set to a value. The type of filter only, never the value
-  "filter:whisky-grain",
-  "filter:whisky-distillery",
-  "filter:whisky-rating",
-  "filter:whisky-price",
-  "filter:whisky-region",
-  "filter:film-imdb",
-  "filter:film-watched",
-  "filter:film-jar",
-  "filter:cocktail-spirit",
+  // A quiz buzzer room was made
+  "game-start:buzzer",
+  // The decision maker was asked to choose. Never the options or the choice
+  "decision:made",
+  // The confetti button was pressed
+  "confetti:throw",
+  // Any filter, sort or search on a list was used. Never which filter, the
+  // value chosen or what was typed
+  "filter:whisky",
+  "filter:films",
+  "filter:cocktails",
+  "sort:whisky",
+  "sort:films",
+  "search:whisky",
+  "search:films",
+  "search:cocktails",
+  // A list's CSV was downloaded
+  "download:whisky",
+  "download:films",
 ] as const;
 
-// A click on a link to another site: outbound:<hostname>, with no leading
-// www. and nothing from the path, query or fragment. The list above is for
-// names fixed in advance; these are checked against the hostname pattern.
+// A click on a link to another site: outbound:<hostname><path>, such as
+// outbound:github.com/cjrace/almostyellow, so each link is counted apart. It
+// has no leading www. or final slash, and nothing from the query or fragment.
+// Every such link is written into the site, so none holds anything private.
 export type OutboundEvent = `outbound:${string}`;
 export type AnalyticsEvent = (typeof ALLOWED_EVENTS)[number] | OutboundEvent;
 
 const HOSTNAME = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;
+const PATH = /^(\/[\w.~%!$&'()*+,;=:@/-]{1,200})?$/;
+
+function isOutbound(name: string) {
+  if (!name.startsWith("outbound:")) return false;
+  const [host] = name.slice(9).split("/", 1);
+  return HOSTNAME.test(host) && PATH.test(name.slice(9 + host.length));
+}
 
 function isAllowed(name: string) {
   if ((ALLOWED_EVENTS as readonly string[]).includes(name)) return true;
-  return name.startsWith("outbound:") && HOSTNAME.test(name.slice(9));
+  return isOutbound(name);
 }
 
 // The event for a link that leaves this site, or null for any other link
@@ -69,7 +87,10 @@ export function outboundEvent(
     if (host === currentHostname.toLowerCase().replace(/^www\./, "")) {
       return null;
     }
-    return HOSTNAME.test(host) ? `outbound:${host}` : null;
+    if (!HOSTNAME.test(host)) return null;
+    const name: OutboundEvent = `outbound:${host}${url.pathname.replace(/\/+$/, "")}`;
+    // A link with an odd path still counts, by its hostname
+    return isOutbound(name) ? name : `outbound:${host}`;
   } catch {
     return null;
   }
@@ -129,8 +150,15 @@ function scriptReady() {
   return !!window.goatcounter?.count;
 }
 
+// GoatCounter counts a repeat from the same visit only once, unless told to
+// skip sessions, so every event asks for that.
 function send(name: AnalyticsEvent) {
-  countWithoutQuery({ path: name, title: name, event: true });
+  countWithoutQuery({
+    path: name,
+    title: name,
+    event: true,
+    no_session: true,
+  });
 }
 
 export function trackEvent(name: AnalyticsEvent) {
@@ -147,8 +175,8 @@ export function trackEvent(name: AnalyticsEvent) {
   }
 }
 
-// For choices a person can repeat, such as a filter: sends the event once for
-// each page view, however many times it is chosen.
+// For choices a person can repeat, such as a filter or typing a search: sends
+// the event once for each page view, however many times it is chosen.
 export function trackEventOncePerView(name: AnalyticsEvent) {
   if (sentThisView.has(name)) return;
   sentThisView.add(name);
