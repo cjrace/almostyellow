@@ -53,6 +53,7 @@ import {
 import layout from "@/styles/cardgame.module.css";
 import styles from "@/styles/playingcard.module.css";
 import suits from "@/styles/suits.module.css";
+import { trackEvent } from "@/components/analytics";
 
 const suitSymbols: Record<string, string> = {
   Hearts: "♥",
@@ -237,6 +238,7 @@ export default function Suits() {
             setRows={setRows}
             headingRef={setupHeadingRef}
             onStart={() => {
+              trackEvent("game-start:suits");
               act(
                 {
                   type: "start",
@@ -406,6 +408,7 @@ export default function Suits() {
                 className={suits.wide}
                 ref={playAgainButtonRef}
                 onClick={() => {
+                  trackEvent("game-start:suits");
                   act(
                     { type: "replay", deck: newDeck() },
                     focusOn(turnHeadingRef),

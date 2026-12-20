@@ -99,7 +99,28 @@ See [Quiz buzzer](docs/buzzer.md) for rooms, guest identities, recovery and vali
 
 ## Analytics
 
-Page views are counted with hosted [GoatCounter](https://www.goatcounter.com/), using `src/components/goatcounter.tsx`. It sends one page view per navigation with the pathname alone, so query strings and fragments are never sent. The admin pages are not counted. The word counter gets a plain page view like any other page, and nothing else: no events, and its text and `?method=` setting stay out of the request. No clicks or other events are recorded.
+Page views are counted with hosted [GoatCounter](https://www.goatcounter.com/), using `src/components/goatcounter.tsx`. It sends one page view per navigation with the pathname alone, so query strings and fragments are never sent. GoatCounter's script would add the page's query string to each request itself, so `countWithoutQuery` in `src/components/analytics.ts` empties it first, and sends nothing if it cannot. The admin pages are not counted. The word counter gets a plain page view like any other page, and nothing else: no events, and its text and `?method=` setting stay out of the request. The only clicks recorded are links to other sites, described below.
+
+Custom events go through `trackEvent` in `src/components/analytics.ts`, which sends only names from its allowed list: fixed, lower-case, hyphenated and shaped `area:detail`, such as `game-start:uno`. Nothing variable goes into a name, so there are no room codes, player names, titles, chosen filter values or URLs. Events wait in a short queue if GoatCounter's script has not loaded yet, are dropped if it is blocked, and are never sent from the admin pages or the word counter. Like the page views, they send nothing unless the endpoint variable is set.
+One event is sent when a game round starts, to answer which games get played. The name is `game-start:` and a fixed slug: `uno`, `boom-boom-pirate`, `suits`, `snakes-and-ladders`, `red-or-black`, `irish-bingo` or `cow-race`.
+
+- Online Uno sends it when the host's start is accepted by the room, for "Start the round" and "Play again". A refused start sends nothing, and guests send nothing.
+- Boom Boom Pirate, Snakes and Ladders and Cow race send it when "Start game", "Start game!" or "Start race" is pressed, and again for each race started after that ("Race again").
+- Suits sends it for "Start game" and "Play again with same players".
+- Red or Black and Irish Bingo have no start button, so the event is sent for the first card drawn from each deck, including the first card after "Shuffle new deck".
+- The Uno score tracker, including "Start new game", and the quiz buzzer send no events.
+
+A second kind of event says that a filter was used, to answer which filters are worth keeping. It names the filter only, never the value chosen, and is sent once for each page view however often the filter is changed. Clearing a filter, "Clear All Filters", sorting and the search boxes send nothing.
+
+| Page           | Events                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Whisky journal | `filter:whisky-grain`, `filter:whisky-distillery`, `filter:whisky-rating`, `filter:whisky-price`, `filter:whisky-region` |
+| Films          | `filter:film-imdb`, `filter:film-watched`, `filter:film-jar`                                                             |
+| Cocktails      | `filter:cocktail-spirit`, for any spirit but "All spirits"                                                               |
+
+A third kind says that a link to another site was clicked. Every such link counts, whether clicked or middle-clicked, with no list to keep up to date: the event is `outbound:` and the hostname alone, with any leading `www.` removed, such as `outbound:github.com`. The path, query string and fragment are never used. Links on this site, `mailto:` and `tel:` links, and links to the same site with or without `www.` send nothing. The listener is in `goatcounter.tsx`, and like every event it sends nothing from the admin pages or the word counter.
+
+GoatCounter's session handling can count a repeated event from the same visitor only once; its `no_session` option, which these calls leave unset, counts every one. Read the totals as roughly how many people started each game, not every round.
 
 Set `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT` (for example `https://<site-code>.goatcounter.com/count`) in Vercel for Production only. Without it, previews, local builds and the tests load nothing; the test environment sets a fake endpoint and stubs the script.
 

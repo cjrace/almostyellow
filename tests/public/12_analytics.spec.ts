@@ -1,14 +1,13 @@
-import type { Page } from "@playwright/test";
-import { test, expect } from "../playwright";
+import {
+  test,
+  expect,
+  goatcounterEvents as events,
+  goatcounterHits as hits,
+  goatcounterQueries as queries,
+} from "../playwright";
 
 // The GoatCounter script is stubbed in tests/playwright.ts, which records the
 // paths it is asked to count.
-const hits = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { __goatcounterHits?: string[] })
-        .__goatcounterHits ?? [],
-  );
 
 test.describe("page view analytics", () => {
   test("counts a direct load once, without the query string", async ({
@@ -16,6 +15,13 @@ test.describe("page view analytics", () => {
   }) => {
     await page.goto("/cocktails?filter=secret#top");
     await expect.poll(() => hits(page)).toEqual(["/cocktails"]);
+    expect(await queries(page)).toEqual([""]);
+  });
+
+  test("never sends the room code in an online Uno link", async ({ page }) => {
+    await page.goto("/games/uno?room=ABC123");
+    await expect.poll(() => hits(page)).toEqual(["/games/uno"]);
+    expect(await queries(page)).toEqual([""]);
   });
 
   test("counts each client-side navigation once", async ({ page }) => {
@@ -38,6 +44,7 @@ test.describe("page view analytics", () => {
       .selectOption("legacy");
     await expect(page).toHaveURL(/\/tools\/word-counter/);
     expect(await hits(page)).toEqual(["/tools/word-counter"]);
+    expect(await events(page)).toEqual([]);
   });
 
   test("leaves out the admin pages", async ({ page }) => {

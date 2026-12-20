@@ -47,6 +47,7 @@ import {
 } from "react-icons/pi";
 import playConfetti from "@/components/playconfetti";
 import layout from "@/styles/snakesandladders.module.css";
+import { trackEvent } from "@/components/analytics";
 
 interface IconSelectionProps {
   seat: number;
@@ -338,6 +339,7 @@ const SnakesAndLadders = () => {
     setSpecialSpaces(generateSpecialSpaces());
     setPlayerPositions(Array(numPlayers).fill(0));
     setGameInitialized(true); // Transition to the game view
+    trackEvent("game-start:snakes-and-ladders");
   };
 
   const handlePlayerSetup = (index: number, name: string, icon: string) => {

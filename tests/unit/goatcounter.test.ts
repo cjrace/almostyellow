@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTrackedPath } from "../../src/components/goatcounter";
+import { isTrackedPath } from "../../src/components/analytics";
 
 describe("GoatCounter paths", () => {
   it.each([

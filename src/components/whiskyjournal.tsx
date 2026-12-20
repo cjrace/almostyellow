@@ -14,6 +14,10 @@ import {
 import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
 import { toCsv } from "@/whiskyjournal/csv";
 import { WhiskyCard } from "@/components/whiskycard";
+import {
+  trackEventOncePerView,
+  type AnalyticsEvent,
+} from "@/components/analytics";
 import BackToTop from "@/components/backtotop";
 
 export interface Whisky {
@@ -28,6 +32,18 @@ export interface Whisky {
   rating: number;
   price: number;
   notes: string;
+}
+
+// Sets a filter, and counts that it was used when it is set to something. The
+// event names the filter only, never the value chosen, and clearing sends none
+function usedFilter(
+  set: (value: string | null) => void,
+  event: AnalyticsEvent,
+) {
+  return (value: string | null) => {
+    set(value);
+    if (value !== null) trackEventOncePerView(event);
+  };
 }
 
 // The page reads the journal on the server, so it arrives with the HTML
@@ -189,7 +205,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select whisky type"
                 data={grainOptions}
                 value={grainFilter}
-                onChange={setGrainFilter}
+                onChange={usedFilter(setGrainFilter, "filter:whisky-grain")}
                 clearable
               />
               <Select
@@ -197,7 +213,10 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select distillery"
                 data={distilleryOptions}
                 value={distilleryFilter}
-                onChange={setDistilleryFilter}
+                onChange={usedFilter(
+                  setDistilleryFilter,
+                  "filter:whisky-distillery",
+                )}
                 clearable
               />
               <Select
@@ -205,7 +224,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select rating"
                 data={ratingOptions}
                 value={ratingFilter}
-                onChange={setRatingFilter}
+                onChange={usedFilter(setRatingFilter, "filter:whisky-rating")}
                 clearable
               />
               <Select
@@ -217,7 +236,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                   { value: "3", label: "Over £85 a bottle" },
                 ]}
                 value={priceFilter}
-                onChange={setPriceFilter}
+                onChange={usedFilter(setPriceFilter, "filter:whisky-price")}
                 clearable
               />
               <Select
@@ -225,7 +244,10 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 placeholder="Select region"
                 data={countryRegionOptions}
                 value={countryRegionFilter}
-                onChange={setCountryRegionFilter}
+                onChange={usedFilter(
+                  setCountryRegionFilter,
+                  "filter:whisky-region",
+                )}
                 clearable
               />
               <Select
