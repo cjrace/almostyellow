@@ -5,6 +5,7 @@ import { siteUrl } from "@/routes";
 import "@/styles/global.css";
 import type { Metadata, Viewport } from "next";
 import Telemetry from "@/components/telemetry";
+import GoatCounter from "@/components/goatcounter";
 import skip from "@/styles/skip.module.css";
 import Hydrated from "@/components/hydrated";
 
@@ -65,6 +66,7 @@ export default function RootLayout({
             {children}
           </div>
           <Telemetry />
+          <GoatCounter />
           <Hydrated />
         </ThemeProvider>
       </body>

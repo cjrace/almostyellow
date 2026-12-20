@@ -38,7 +38,22 @@ export async function openSecondDevice(browser: Browser) {
   return waitsForHydration(await context.newPage());
 }
 
+// Stands in for GoatCounter's script in every test, and records the paths it
+// is asked to count in window.__goatcounterHits.
+export const goatcounterStub = `window.goatcounter = {
+  count(vars) { (window.__goatcounterHits ||= []).push(vars.path); },
+};`;
+
 export const test = base.extend({
+  context: async ({ context }, use) => {
+    await context.route("https://gc.zgo.at/count.js", (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: goatcounterStub,
+      }),
+    );
+    await use(context);
+  },
   page: async ({ page }, use) => {
     await use(waitsForHydration(page));
   },

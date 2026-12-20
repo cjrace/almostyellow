@@ -20,3 +20,8 @@ process.env.FIREBASE_SERVICE_ACCOUNT_KEY = "";
 // header asking browsers to switch to HTTPS (next.config.ts). Without it,
 // Safari loads nothing
 process.env.SERVED_OVER_HTTP = "true";
+
+// A fake endpoint makes the build include GoatCounter. Tests stub its script
+// (tests/playwright.ts), so nothing is sent.
+process.env.NEXT_PUBLIC_GOATCOUNTER_ENDPOINT =
+  "https://test.goatcounter.example/count";

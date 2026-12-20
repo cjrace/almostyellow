@@ -20,6 +20,8 @@ Filled controls retain their original colours and white text/icons by design. `c
 
 ## Browser test fixtures
 
+`playwright.ts` stubs GoatCounter's script for every test and records the paths it is asked to count in `window.__goatcounterHits`. `public/12_analytics.spec.ts` checks that a load counts once without its query string, each client-side navigation counts once, and the admin pages count nothing.
+
 `confetti.ts` supplies a local replacement for the confetti script. It creates the same fixed credit badge only after activation, so the layout tests can check overlap, resizing and navigation without downloading the vendor's script. A permanent 40px bottom gap keeps controls above the badge, including in dialogs and drawers. Confetti tests cover representative scrolling pages and game layouts; the functional card-game journeys also check layout at the states where controls and alerts change, with that gap always present.
 
 Instruction tests also load the game pages without JavaScript to check their rules are present but hidden. Dialog focus after hydration is checked in the mobile game journeys. Reduced-motion tests use the browser clock to check suspense and cancellation without waiting for real turns.
@@ -100,7 +102,7 @@ If you write a test that imports a module like that, or one that changes `proces
 
 `unit/textcount.test.ts` checks the three counting methods, with and without spaces, including joined emoji, combining marks, non-Latin text and line endings. The information modal uses the same counting engine as the editor; the unit and browser tests both check its worked example.
 
-`public/09_word_counter.spec.ts` checks navigation, selection, method changes, compatibility messaging and offline use. Privacy checks look for distinctive input in request URLs, headers, bodies, browser logs and browser storage, and verify that reloading clears the editor. The counter does not load Vercel Analytics or Speed Insights on a direct visit. Send-time filters also exclude counter events when those scripts were loaded on another page. Browser tests exercise both filters after client navigation. Accessibility checks cover results and the information modal in both colour schemes.
+`public/09_word_counter.spec.ts` checks navigation, selection, method changes, compatibility messaging and offline use. Privacy checks look for distinctive input in request URLs, headers, bodies, browser logs and browser storage, and verify that reloading clears the editor. The counter does not load Vercel Analytics or Speed Insights on a direct visit. GoatCounter counts a plain page view of `/tools/word-counter` and nothing else; `public/12_analytics.spec.ts` checks that typing in the editor and changing the method send no further hits. Send-time filters also exclude counter events when those scripts were loaded on another page. Browser tests exercise both filters after client navigation. Accessibility checks cover results and the information modal in both colour schemes.
 
 ## Quiz buzzer
 

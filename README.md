@@ -97,6 +97,16 @@ See [Uno tracker](docs/uno.md) for scoring, offline storage, historic games and 
 
 See [Quiz buzzer](docs/buzzer.md) for rooms, guest identities, recovery and validation.
 
+## Analytics
+
+Page views are counted with hosted [GoatCounter](https://www.goatcounter.com/), using `src/components/goatcounter.tsx`. It sends one page view per navigation with the pathname alone, so query strings and fragments are never sent. The admin pages are not counted. The word counter gets a plain page view like any other page, and nothing else: no events, and its text and `?method=` setting stay out of the request. No clicks or other events are recorded.
+
+Set `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT` (for example `https://<site-code>.goatcounter.com/count`) in Vercel for Production only. Without it, previews, local builds and the tests load nothing; the test environment sets a fake endpoint and stubs the script.
+
+Keep individual pageview collection off in GoatCounter. Once a month, download the full aggregate JSON ZIP from the site's settings and save it in a private folder outside this repository, named by site and export date.
+
+Vercel Analytics and Speed Insights still run alongside GoatCounter for now, with the word counter excluded from both, so the two can be compared before Vercel's are removed.
+
 ## Deployment
 
 This site is deployed to the following places using [Vercel](https://vercel.com/), deploys are triggered from pushes to the `main` branch.
