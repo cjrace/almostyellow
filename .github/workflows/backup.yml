@@ -39,8 +39,9 @@ jobs:
       - name: Save the snapshot
         run: node scripts/backup.mts backups
         env:
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          # Neither is secret, but either may be saved as a variable or a secret
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY || secrets.FIREBASE_API_KEY }}
       # A normal commit on top of the last, as the backups repo refuses force
       # pushes. Older snapshots stay in its history.
       - name: Push if anything changed
