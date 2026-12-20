@@ -140,6 +140,14 @@ export function snapshotPaths(date: Date) {
   };
 }
 
+// The latest snapshot in a folder, if any
+export function newestSnapshot(names: string[]) {
+  return names
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .at(-1);
+}
+
 // The files to delete so only the newest few remain. The names are dates, so
 // they sort in date order.
 export function filesToPrune(names: string[], keep: number) {

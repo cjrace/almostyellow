@@ -5,6 +5,7 @@ import {
   filesToPrune,
   fromRest,
   missingRecords,
+  newestSnapshot,
   snapshotPaths,
 } from "../../scripts/backup/snapshot.mts";
 
@@ -56,6 +57,13 @@ describe("Backup retention", () => {
       (_, i) => `${String(2026 + i)}.json`,
     );
     expect(filesToPrune(names, Infinity)).toEqual([]);
+  });
+
+  test("finds the newest snapshot, if there is one", () => {
+    expect(
+      newestSnapshot(["2026-12-01.json", "README.md", "2026-12-19.json"]),
+    ).toBe("2026-12-19.json");
+    expect(newestSnapshot(["README.md"])).toBeUndefined();
   });
 
   test("ignores files that are not snapshots", () => {

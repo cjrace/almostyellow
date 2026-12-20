@@ -109,7 +109,7 @@ Windows WebKit reports stored cookies as `SameSite=None`, including cookies sent
 
 ## Backups
 
-`firebase/backup.test.ts` reads the seeded emulator over REST with no credential, as the backup workflow does, and checks every public record is saved with its ID and timestamps, Uno events and leases are left out, an empty whisky journal or a missing Uno scoreboard or history is refused, and a restored snapshot matches the original exactly. `unit/backup_retention.test.ts` checks the file names, the 30 daily and 12 monthly limits, the safety checks, and the conversion of Firestore's REST values. See `docs/backups.md`.
+`firebase/backup.test.ts` reads the seeded emulator over REST with no credential, as the backup workflow does, and checks every public record is saved with its ID and timestamps, Uno events and leases are left out, an empty whisky journal or a missing Uno scoreboard or history is refused, and a restored snapshot matches the original exactly. `unit/backup_retention.test.ts` checks the file names, the 30 daily and 12 monthly limits, finding the newest snapshot, the safety checks, and the conversion of Firestore's REST values. See `docs/backups.md`.
 
 ## CI shards
 

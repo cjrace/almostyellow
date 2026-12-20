@@ -23,7 +23,11 @@ To back up another collection, such as recipes, make it readable by anyone in `f
 
 ## How long backups are kept
 
-The backups repo holds `daily/YYYY-MM-DD.json` for the last 30 days and `monthly/YYYY-MM.json` for the last 12 months, and `yearly/YYYY.json` for every year, which are never pruned. Each monthly and yearly file is that month's or year's latest snapshot, so it stops changing once the month or year has ended. Each run adds a commit, and a run that changes nothing pushes nothing. Pruning only removes files from the latest version: every snapshot ever saved stays in the repo's history.
+The workflow runs every day, but only saves a daily file, `daily/YYYY-MM-DD.json`, when the data has changed since the newest one. The backups repo keeps the last 30 of these, so in quiet periods they reach back more than 30 days. To restore a particular day, use the newest daily file dated on or before it.
+
+It also keeps `monthly/YYYY-MM.json` for the last 12 months and `yearly/YYYY.json` for every year, which are never pruned. Each monthly and yearly file is that month's or year's latest snapshot, so it stops changing once the month or year has ended. A month always gets its own file, even if nothing changed.
+
+A run that changes nothing pushes nothing; otherwise it adds one commit. The Actions tab shows every run, including those with nothing to save. Pruning only removes files from the latest version: every snapshot ever saved stays in the repo's history.
 
 The repo is public. Everything in it can already be read on the site, but a record deleted from the site stays in the backups' history for good. Removing it would mean turning off the ruleset and rewriting history, and by then anyone could have copied it.
 
