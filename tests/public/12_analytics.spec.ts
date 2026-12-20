@@ -1,14 +1,7 @@
-import type { Page } from "@playwright/test";
-import { test, expect } from "../playwright";
+import { test, expect, goatcounterHits as hits } from "../playwright";
 
 // The GoatCounter script is stubbed in tests/playwright.ts, which records the
 // paths it is asked to count.
-const hits = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { __goatcounterHits?: string[] })
-        .__goatcounterHits ?? [],
-  );
 
 test.describe("page view analytics", () => {
   test("counts a direct load once, without the query string", async ({

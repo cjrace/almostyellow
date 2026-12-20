@@ -3,24 +3,17 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-
-declare global {
-  interface Window {
-    goatcounter?: { count: (vars: { path: string }) => void };
-  }
-}
-
-// Everything is counted except the admin pages. The word counter gets a plain
-// page view like any other page, and nothing more: no events, and the path
-// below never carries its query string.
-export function isTrackedPath(pathname: string) {
-  const path = pathname.replace(/\/$/, "");
-  return path !== "/admin" && !path.startsWith("/admin/");
-}
+import {
+  flushQueuedEvents,
+  isTrackedPath,
+  resetPageViewEvents,
+} from "@/components/analytics";
 
 // One page view per navigation, sent by hand so the path is the pathname
 // alone. Without NEXT_PUBLIC_GOATCOUNTER_ENDPOINT (previews, local builds)
-// nothing is loaded.
+// nothing is loaded. The admin pages are not counted. The word counter gets a
+// plain page view like any other page, and nothing more: no events, and the
+// path never carries its query string. Events are in analytics.ts.
 export default function GoatCounter() {
   const endpoint = process.env.NEXT_PUBLIC_GOATCOUNTER_ENDPOINT;
   const pathname = usePathname();
@@ -36,6 +29,11 @@ export default function GoatCounter() {
   // After the script has loaded, count each client-side navigation
   useEffect(send);
 
+  // A new page view lets once-per-view events be sent again
+  useEffect(() => {
+    resetPageViewEvents();
+  }, [pathname]);
+
   if (!endpoint) return null;
   return (
     <Script
@@ -43,7 +41,10 @@ export default function GoatCounter() {
       strategy="afterInteractive"
       data-goatcounter={endpoint}
       data-goatcounter-settings='{"no_onload":true}'
-      onReady={send}
+      onReady={() => {
+        send();
+        flushQueuedEvents();
+      }}
     />
   );
 }
