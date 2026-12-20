@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { assertEmulatorEnvironment } from "./guard";
@@ -11,11 +10,11 @@ import {
   users,
   whiskies,
 } from "./fixtures";
+import { emulatorApp } from "./admin";
 import { resetAndSeed } from "./seed";
 
 function admin() {
-  const { projectId } = assertEmulatorEnvironment();
-  const app = getApps()[0] ?? initializeApp({ projectId });
+  const app = emulatorApp();
   return { auth: getAuth(app), db: getFirestore(app) };
 }
 

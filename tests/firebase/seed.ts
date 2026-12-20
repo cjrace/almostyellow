@@ -1,8 +1,8 @@
 // Resets the Auth and Firestore emulators to the synthetic data in
 // fixtures.ts. Safe to call repeatedly, each call starts from empty.
-import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { emulatorApp } from "./admin";
 import { assertEmulatorEnvironment, assertRulesLoaded } from "./guard";
 import {
   cocktails,
@@ -32,7 +32,7 @@ export async function resetAndSeed() {
   await clear(`http://${authHost}/emulator/v1/projects/${projectId}/accounts`);
   await assertRulesLoaded(environment);
 
-  const app = getApps()[0] ?? initializeApp({ projectId });
+  const app = emulatorApp();
   const auth = getAuth(app);
   const db = getFirestore(app);
 

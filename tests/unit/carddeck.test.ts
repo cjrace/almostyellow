@@ -11,15 +11,7 @@ import {
   isRedSuit,
   shuffleDeck,
 } from "@/components/carddeck";
-
-// Small seeded generator so shuffles can be repeated
-function seededRandom(seed: number) {
-  let value = seed;
-  return () => {
-    value = (value * 1664525 + 1013904223) % 4294967296;
-    return value / 4294967296;
-  };
-}
+import { seededRandom } from "../random";
 
 const names = (cards: Card[]) =>
   cards.map((card) => getCardName(card.suit, card.rank));

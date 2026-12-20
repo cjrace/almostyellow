@@ -9,6 +9,7 @@ import {
   type Shuffle,
 } from "@/unogame/engine/round";
 import { privateView, publicView } from "@/unogame/engine/views";
+import { mulberry32 } from "./random";
 
 export type PreviewScenario =
   | "two-players"
@@ -40,16 +41,6 @@ export const previewScenarios: { value: PreviewScenario; label: string }[] = [
   { value: "round-over", label: "Round over" },
 ];
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 const shuffle: Shuffle = (items) => {
   const random = mulberry32(2026);
   const copy = [...items];

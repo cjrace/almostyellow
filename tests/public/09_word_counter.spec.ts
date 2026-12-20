@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 
 const example = "My mother-in-law 👩‍💻";
 const whole = (page: Page) =>
@@ -373,11 +374,7 @@ test.describe("A visitor on the word counter", () => {
       throw new Error("The editor or counts are missing.");
     if (isMobile) expect(results.y).toBeGreaterThan(editor.y + editor.height);
     else expect(results.x).toBeGreaterThan(editor.x + editor.width);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysScroll(page);
     await page.getByRole("button", { name: "About counting methods" }).click();
     const dialog = await page.getByRole("dialog").boundingBox();
     const viewport = page.viewportSize();

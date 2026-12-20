@@ -1,4 +1,5 @@
 import { test, expect, type Route, devices } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 import {
   clickConfetti,
   confettiBadge,
@@ -6,7 +7,8 @@ import {
   mockConfetti,
   showConfetti,
 } from "../confetti";
-import { choosePlayers } from "../gameplay";
+import { choosePlayers, scriptRandom } from "../gameplay";
+import { mulberry32 } from "../random";
 import { whiskies } from "../firebase/fixtures";
 import { signIn } from "../admin/helpers";
 
@@ -225,11 +227,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
           dialog.getByRole("button", { name: "Close modal" }),
           page,
         );
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        ).toBe(true);
+        await expectNoSidewaysScroll(page);
       });
     });
 
@@ -311,27 +309,7 @@ test.describe("Confetti on a phone", { tag: "@phone" }, () => {
       );
       await page.goto("/games/suits");
       await showConfetti(page);
-      await page.evaluate(() => {
-        window.addEventListener(
-          "click",
-          (event) => {
-            if (
-              !(event.target instanceof Element) ||
-              event.target.closest("button")?.textContent !== "Start game"
-            )
-              return;
-            let seed = 74;
-            Math.random = () => {
-              seed = (seed + 0x6d2b79f5) | 0;
-              let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-              value =
-                (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-              return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-            };
-          },
-          { capture: true },
-        );
-      });
+      await scriptRandom(page, "Start game", mulberry32(74));
       await page
         .getByRole("button", { name: "Start game", exact: true })
         .click();
