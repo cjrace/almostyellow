@@ -112,6 +112,10 @@ Desktop Chrome accessibility checks cover the landing page and instructions in b
 
 Windows WebKit reports stored cookies as `SameSite=None`, including cookies sent with `SameSite=Strict`, as covered by [Playwright's cookie tests](https://github.com/microsoft/playwright/blob/main/tests/library/browsercontext-cookies.spec.ts). The buzzer journey checks the emitted `SameSite=Strict` header on every browser and the stored `Strict` attribute on other platforms, including Linux CI. HttpOnly and path checks run on every browser.
 
+## Backups
+
+`firebase/backup.test.ts` reads the seeded emulator over REST with no credential, as the backup workflow does, and checks every public record is saved with its ID and timestamps, Uno events and leases are left out, an empty whisky journal or a missing Uno scoreboard or history is refused, and a restored snapshot matches the original exactly. `unit/backup_retention.test.ts` checks the file names, the 30 daily and 12 monthly limits, finding the newest snapshot, the safety checks, and the conversion of Firestore's REST values. See `docs/backups.md`.
+
 ## CI shards
 
 GitHub Actions runs four browser shards in parallel, with two workers and separate Firebase emulators per shard. Each runner installs dependencies and builds the app. `PWTEST_SHARD_WEIGHTS` in `.github/workflows/playwright.yml` sets how many tests each shard gets, in proportion, so that they take about as long as each other. If one shard is regularly much slower than the rest, lower its number and raise a faster one's, using the times in the CI logs. It is an internal Playwright setting, so check it still works when upgrading: each shard's log says how many tests it ran. Playwright's blob reports are merged into one HTML report and summary; the overall browser check fails if a shard fails or its report is missing. Locally, `pnpm test` still runs the complete suite and writes the usual HTML report.

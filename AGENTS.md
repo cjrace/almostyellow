@@ -97,7 +97,7 @@ The spectator race at `/games/cowrace` (`src/components/cowrace.tsx`) needs no s
 
 ### Uno (Firestore)
 
-The Uno score tracker (`/games/uno-tracker`, `/games/uno-tracker/stats` and `/games/uno-tracker/history`) can be read by anyone, but only authorised users can score. Its logic is in `src/uno/` (model, controller and browser storage), and `src/services/uno.ts` holds the server actions. They use the `uno`, `unoGames` and `unoLeases` collections, which the Security Rules deny to browsers entirely. A service worker, `public/games/uno-tracker/sw.js`, caches the three pages for offline use. See `docs/uno.md` for how it works.
+The Uno score tracker (`/games/uno-tracker`, `/games/uno-tracker/stats` and `/games/uno-tracker/history`) can be read by anyone, but only authorised users can score. Its logic is in `src/uno/` (model, controller and browser storage), and `src/services/uno.ts` holds the server actions. They use the `uno`, `unoGames` and `unoLeases` collections. Browsers may read the scoreboard and games, for the backup, but the Security Rules deny every browser write and any read of events or leases. A service worker, `public/games/uno-tracker/sw.js`, caches the three pages for offline use. See `docs/uno.md` for how it works.
 
 ### Quiz buzzer (Firestore)
 
@@ -108,6 +108,10 @@ Rooms expire after six hours. Authorised room creation performs bounded cleanup 
 ### Online Uno (Firestore)
 
 Online Uno at `/games/uno` (`src/components/uno.tsx`) shares the buzzer's rooms, guest sign-in, expiry and cleanup in `src/rooms/`, told apart by a `game` field on the room. Host actions (start, remove, end round, end room, save to tracker) are in `src/actions/unoroom.ts` and require an authorised session and room ownership. Guest commands go to `src/app/api/uno/route.ts`, with Uno-only cookies, UIDs and token claims, so a buzzer sign-in does nothing in an Uno room. `src/unogame/engine/` is a pure rules engine, and `src/unogame/service.ts` runs it inside Firestore transactions. The full round stays in `roomPrivate`; each player can read only their own hand in `roomHands`, and finished rounds are kept for seven days in `roomResults`. Browser writes are denied. A room of two players can be saved to the Uno tracker as one historic game. A shared room link shows `public/images/uno-challenge.jpg` (1200 by 630, under 300 KB for WhatsApp), set through the optional image argument of `pageMetadata`. See `docs/unogame.md`.
+
+### Backups
+
+`.github/workflows/backup.yml` saves the collections anyone can read (`whiskies`, `films`, `cocktails`, `uno`, `unoGames`) to the public `cjrace/almostyellow-backups` repo every day, keeping the last 30 daily snapshots (a day's is only added when the data changed), 12 monthly and every yearly one. A run commits only when something changed, and a ruleset there blocks force pushes, so older snapshots stay in its history. `scripts/backup.mts` reads them over Firestore's REST API with no credential, so the Security Rules decide what it can see, and uses only `fetch`, so the workflow installs no packages. Its only secret is a deploy key for the backups repo. To back up another collection, make it publicly readable in `firestore.rules` and add it to `COLLECTIONS` in `scripts/backup/snapshot.mts`. `scripts/restore-backup.mts` loads a snapshot into the emulator only. See `docs/backups.md`.
 
 ### UI
 
