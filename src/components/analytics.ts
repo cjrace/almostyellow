@@ -33,16 +33,25 @@ export const ALLOWED_EVENTS = [
   "game-start:red-or-black",
   "game-start:irish-bingo",
   "game-start:cow-race",
-  // A filter was set to a value. The type of filter only, never the value
-  "filter:whisky-grain",
-  "filter:whisky-distillery",
-  "filter:whisky-rating",
-  "filter:whisky-price",
-  "filter:whisky-region",
-  "filter:film-imdb",
-  "filter:film-watched",
-  "filter:film-jar",
-  "filter:cocktail-spirit",
+  // A quiz buzzer room was made
+  "game-start:buzzer",
+  // The decision maker was asked to choose. Never the options or the choice
+  "decision:made",
+  // The confetti button was pressed
+  "confetti:throw",
+  // Any filter, sort or search on a list was used. Never which filter, the
+  // value chosen or what was typed
+  "filter:whisky",
+  "filter:films",
+  "filter:cocktails",
+  "sort:whisky",
+  "sort:films",
+  "search:whisky",
+  "search:films",
+  "search:cocktails",
+  // A list's CSV was downloaded
+  "download:whisky",
+  "download:films",
 ] as const;
 
 // A click on a link to another site: outbound:<hostname><path>, such as
@@ -166,8 +175,8 @@ export function trackEvent(name: AnalyticsEvent) {
   }
 }
 
-// For choices a person can repeat, such as a filter: sends the event once for
-// each page view, however many times it is chosen.
+// For choices a person can repeat, such as a filter or typing a search: sends
+// the event once for each page view, however many times it is chosen.
 export function trackEventOncePerView(name: AnalyticsEvent) {
   if (sentThisView.has(name)) return;
   sentThisView.add(name);

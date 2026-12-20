@@ -14,7 +14,7 @@ import {
 import { FilmCard, Film } from "@/components/filmcard";
 import { useState } from "react";
 import BackToTop from "@/components/backtotop";
-import { trackEventOncePerView } from "@/components/analytics";
+import { trackEvent, trackEventOncePerView } from "@/components/analytics";
 import { useClipboard } from "@mantine/hooks";
 import { IconCopy, IconDownload, IconX } from "@tabler/icons-react";
 
@@ -53,6 +53,7 @@ export default function FilmList({ films }: { films: Film[] }) {
 
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
+    if (event.target.value.trim()) trackEventOncePerView("search:films");
   };
 
   const searchedFilmData = sortedFilmData.filter((film) =>
@@ -100,6 +101,7 @@ export default function FilmList({ films }: { films: Film[] }) {
   };
 
   const downloadCSV = () => {
+    trackEvent("download:films");
     const csvContent = [
       ["Name", "Release Year", "Watched", "Top 30", "In Jar"],
       ...searchedFilmData.map((film) => [
@@ -141,7 +143,7 @@ export default function FilmList({ films }: { films: Film[] }) {
                 data={imdbOptions}
                 value={imdbFilter !== null ? imdbFilter.toString() : null}
                 onChange={(value) => {
-                  if (value !== null) trackEventOncePerView("filter:film-imdb");
+                  if (value !== null) trackEventOncePerView("filter:films");
                   setImdbFilter(
                     value === "true" ? true : value === "false" ? false : null,
                   );
@@ -153,8 +155,7 @@ export default function FilmList({ films }: { films: Film[] }) {
                 data={watchedOptions}
                 value={watchedFilter !== null ? watchedFilter.toString() : null}
                 onChange={(value) => {
-                  if (value !== null)
-                    trackEventOncePerView("filter:film-watched");
+                  if (value !== null) trackEventOncePerView("filter:films");
                   setWatchedFilter(
                     value === "true" ? true : value === "false" ? false : null,
                   );
@@ -166,7 +167,7 @@ export default function FilmList({ films }: { films: Film[] }) {
                 data={jarOptions}
                 value={jarFilter !== null ? jarFilter.toString() : null}
                 onChange={(value) => {
-                  if (value !== null) trackEventOncePerView("filter:film-jar");
+                  if (value !== null) trackEventOncePerView("filter:films");
                   setJarFilter(
                     value === "true" ? true : value === "false" ? false : null,
                   );
@@ -179,7 +180,10 @@ export default function FilmList({ films }: { films: Film[] }) {
                 placeholder="Select sorting option"
                 data={sortOptions}
                 value={sortOption ?? "alphabetical"} // Default value set to "alphabetical"
-                onChange={setSortOption}
+                onChange={(value) => {
+                  if (value !== null) trackEventOncePerView("sort:films");
+                  setSortOption(value);
+                }}
                 clearable
               />
             </Group>

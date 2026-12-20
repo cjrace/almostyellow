@@ -66,11 +66,11 @@ describe("The allowed events", () => {
     expect(new Set(ALLOWED_EVENTS).size).toBe(ALLOWED_EVENTS.length);
   });
 
-  it("has nothing for the Uno score tracker or the quiz buzzer", async () => {
+  it("has nothing for the Uno score tracker", async () => {
     const { ALLOWED_EVENTS } = await load();
-    expect(
-      ALLOWED_EVENTS.filter((name) => /tracker|buzzer/.test(name)),
-    ).toEqual([]);
+    expect(ALLOWED_EVENTS.filter((name) => name.includes("tracker"))).toEqual(
+      [],
+    );
   });
 });
 
@@ -118,7 +118,8 @@ describe("trackEvent", () => {
     const { trackEvent, flushQueuedEvents } = await load();
     for (const name of [
       "game-start:room-ABCD",
-      "filter:whisky-grain:islay",
+      "filter:whisky:islay",
+      "search:whisky:talisker",
       "/game-start:uno",
       "outbound:",
       "outbound:example.com/a b",
@@ -217,13 +218,13 @@ describe("trackEventOncePerView", () => {
     const count = newCount();
     fakeWindow("/films", count);
     const { trackEventOncePerView, resetPageViewEvents } = await load();
-    trackEventOncePerView("filter:film-jar");
-    trackEventOncePerView("filter:film-jar");
-    trackEventOncePerView("filter:film-watched");
-    expect(paths(count)).toEqual(["filter:film-jar", "filter:film-watched"]);
+    trackEventOncePerView("filter:films");
+    trackEventOncePerView("filter:films");
+    trackEventOncePerView("sort:films");
+    expect(paths(count)).toEqual(["filter:films", "sort:films"]);
 
     resetPageViewEvents();
-    trackEventOncePerView("filter:film-jar");
+    trackEventOncePerView("filter:films");
     expect(count).toHaveBeenCalledTimes(3);
   });
 });

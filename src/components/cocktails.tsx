@@ -37,12 +37,12 @@ export default function Cocktails({ cocktails }: { cocktails: Cocktail[] }) {
 
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
+    if (event.target.value.trim()) trackEventOncePerView("search:cocktails");
   };
 
   const handleChange = (value: string) => {
     // Counts that the filter was used, never which spirit
-    if (value !== "All spirits")
-      trackEventOncePerView("filter:cocktail-spirit");
+    if (value !== "All spirits") trackEventOncePerView("filter:cocktails");
     setSelectedSpirits(value === "All spirits" ? [] : [value]);
   };
 
