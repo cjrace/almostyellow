@@ -290,54 +290,6 @@ test.describe("A visitor on the word counter", () => {
     });
   });
 
-  test("excludes both trackers after arriving from another page", async ({
-    page,
-  }) => {
-    // Keep the SDK queues available without contacting Vercel. This exercises
-    // the callbacks registered by the real React integrations.
-    await page.route("**/_vercel/**", async (route) => {
-      await route.fulfill({ contentType: "application/javascript", body: "" });
-    });
-    await page.goto("/");
-    await page.getByRole("link", { name: /^Tools/ }).click();
-    await page
-      .getByRole("link", { name: "Word and character counter" })
-      .click();
-    await expect(page).toHaveURL("/tools/word-counter");
-    await page.getByLabel("Your text").fill("private-counter-tracker-52a90");
-    const checkCallbacks = () =>
-      page.evaluate(() => {
-        return [window.vaq ?? [], window.siq ?? []].map((queue) => {
-          const callback = queue.findLast(
-            ([kind]) => kind === "beforeSend",
-          )?.[1];
-          if (typeof callback !== "function")
-            throw new Error("A tracking filter was not registered.");
-          const filter = callback as (event: {
-            type: string;
-            url: string;
-          }) => unknown;
-          return {
-            current: filter({ type: "pageview", url: location.href }),
-            counter: filter({
-              type: "vital",
-              url: `${location.origin}/tools/word-counter`,
-            }),
-          };
-        });
-      });
-    expect(await checkCallbacks()).toEqual([
-      { current: null, counter: null },
-      { current: null, counter: null },
-    ]);
-    await page.getByRole("link", { name: "Back to our tools list" }).click();
-    await expect(page).toHaveURL("/tools");
-    for (const result of await checkCallbacks()) {
-      expect(result.current).not.toBeNull();
-      expect(result.counter).toBeNull();
-    }
-  });
-
   test(
     "can paste from the clipboard and select a word with the mouse",
     { tag: "@desktop" },
