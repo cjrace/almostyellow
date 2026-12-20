@@ -1,4 +1,4 @@
-import { Group, Title, Space } from "@mantine/core";
+import { Title } from "@mantine/core";
 import {
   IconDeviceGamepad2,
   IconMoodPuzzled,
@@ -10,9 +10,9 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import Header from "@/components/header";
-import ButtonLink from "@/components/buttonlink";
+import Tile from "@/components/tile";
 import styles from "@/styles/gradient.module.css";
-import home from "@/styles/home.module.css";
+import tiles from "@/styles/tiles.module.css";
 import { siteUrl } from "@/routes";
 
 // Tells search engines the name of the site
@@ -25,103 +25,79 @@ const structuredData = {
 
 export default function Home() {
   return (
-    <>
+    <div className={tiles.screen}>
       <script type="application/ld+json">
         {JSON.stringify(structuredData)}
       </script>
-      <Header noCrumbs={true} />
+      <Header
+        noCrumbs={true}
+        title={<Title className={styles.gradient}>Almost Yellow</Title>}
+      />
 
       <main id="main-content">
-        <Title className={styles.gradient} ta="center">
-          Almost Yellow
-        </Title>
-
-        <Space h="xl" />
-
-        <Group justify="center">
-          <ButtonLink
-            leftSection={<IconDeviceGamepad2 />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
+        <div className={tiles.grid}>
+          <Tile
             href="/games"
-          >
-            View our games
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconMoodPuzzled />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
-            href="/decisionmaker"
-          >
-            How we make decisions
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconGlassCocktail />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
-            href="/cocktails"
-          >
-            Cocktail time!
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconGlass />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
+            icon={<IconDeviceGamepad2 />}
+            title="View our games"
+            description="Card games, cow races, Uno and Irish Bingo"
+            color="yellow"
+            size="big"
+          />
+          <Tile
             href="/whiskyjournal"
-          >
-            Cam&apos;s whisky journal
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconMovie />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
+            icon={<IconGlass />}
+            title="Cam's whisky journal"
+            description="Tasty, very tasty and dangerously tasty"
+            color="orange"
+            size="tall"
+          />
+          <Tile
             href="/films"
-          >
-            Cam&apos;s film list
-          </ButtonLink>
-          <ButtonLink
-            leftSection={<IconWorld />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
+            icon={<IconMovie />}
+            title="Cam's film list"
+            description="Top 30 films, plus classics recommended to Cam"
+            color="violet"
+          />
+          <Tile
+            href="/cocktails"
+            icon={<IconGlassCocktail />}
+            title="Cocktail time!"
+            description="Cuba Libre doesn't count"
+            color="pink"
+          />
+          <Tile
+            href="/decisionmaker"
+            icon={<IconMoodPuzzled />}
+            title="How we make decisions"
+            description="When nobody can choose"
+            color="teal"
+            size="wide"
+          />
+          <Tile
             href="/worldmap"
-          >
-            Where we&apos;ve been
-          </ButtonLink>
-          <ButtonLink
-            leftSection={<IconTool />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
+            icon={<IconWorld />}
+            title="Where we've been"
+            description="The countries we've visited"
+            color="green"
+            size="big"
+          />
+          <Tile
             href="/tools"
-          >
-            Tools
-          </ButtonLink>
-        </Group>
-
-        <Space h="lg" />
-
-        <Group justify="center">
-          <ButtonLink
-            leftSection={<IconPaperclip />}
-            variant="default"
-            size="xl"
-            classNames={{ root: home.button, label: home.label }}
+            icon={<IconTool />}
+            title="Tools"
+            description="Small useful things"
+            color="blue"
+          />
+          <Tile
             href="/admin"
-          >
-            Admin stuff
-          </ButtonLink>
-        </Group>
+            icon={<IconPaperclip />}
+            title="Admin stuff"
+            description="Only for cool kids"
+            color="gray"
+          />
+        </div>
       </main>
-    </>
+    </div>
   );
 }

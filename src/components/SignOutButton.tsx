@@ -1,14 +1,14 @@
 "use client";
 
-import { Button, Group } from "@mantine/core";
+import { IconLogout } from "@tabler/icons-react";
 import { signOutAction } from "@/actions/signOutAction";
+import Tile from "@/components/tile";
+import tiles from "@/styles/tiles.module.css";
 
 export function SignOutButton() {
   return (
-    <Group justify="center">
-      <form action={signOutAction}>
-        <Button type="submit">Sign out</Button>
-      </form>
-    </Group>
+    <form action={signOutAction} className={tiles.foot}>
+      <Tile icon={<IconLogout />} title="Sign out" color="gray" size="wide" />
+    </form>
   );
 }

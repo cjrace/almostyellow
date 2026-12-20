@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "../playwright";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
-import { assertEmulatorEnvironment } from "../firebase/guard";
+import { database } from "../firebase/admin";
+import { expectNoSidewaysScroll } from "../layout";
 import { expectNoUnexpectedAxeViolations, schemes, useScheme } from "../axe";
 import {
   buildPreview,
@@ -9,6 +8,8 @@ import {
   type PreviewScenario,
 } from "../unogame-preview";
 import { signIn } from "./helpers";
+import { createRoom, joinAsHost } from "./unoroom";
+import { FIRESTORE_BROWSER_HOST } from "../ports.mts";
 
 // The table at its awkward sizes and states, in a real room. Cam hosts and
 // sits at the table; each scenario is a real engine state written into the
@@ -17,11 +18,6 @@ import { signIn } from "./helpers";
 
 // Round over is the lobby, not the table, and is checked in 09_unoplay
 const scenarios = previewScenarios.filter((s) => s.value !== "round-over");
-
-function database() {
-  const { projectId } = assertEmulatorEnvironment();
-  return getFirestore(getApps()[0] ?? initializeApp({ projectId }));
-}
 
 const handLabel = (cards: number) =>
   `Your hand, ${String(cards)} ${cards === 1 ? "card" : "cards"}`;
@@ -74,16 +70,8 @@ async function openTable(
   scenario: PreviewScenario = "two-players",
 ) {
   await signIn(page);
-  await page.goto("/games/uno");
-  await page.getByRole("button", { name: "Create a room" }).click();
-  const heading = page.getByRole("button", { name: /^Room \w{4}, options$/ });
-  await expect(heading).toBeVisible();
-  const code = (await heading.innerText()).slice(5);
-  await page.getByLabel("Your player name").fill("Cam");
-  await page.getByRole("button", { name: "Join as a player" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Waiting to start" }),
-  ).toBeVisible();
+  const code = await createRoom(page);
+  await joinAsHost(page);
   const members = await database()
     .collection("roomMembers")
     .where("code", "==", code)
@@ -135,13 +123,6 @@ async function expectWholeHandShowing(page: Page) {
     .poll(measure)
     .toMatchObject({ scrolls: false, outside: 0, covered: [] });
 }
-
-const overflowOf = (page: Page) =>
-  page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
 
 // Cards overlap in the fan, so tap the corner strip that is always showing
 const CORNER = { x: 8, y: 8 };
@@ -481,11 +462,10 @@ test.describe("Looking at the Uno table in a real room", () => {
     const { show } = await openTable(page, "large-hand");
     for (const { value } of scenarios) {
       await show(value);
-      await expect
-        .poll(() => overflowOf(page), {
-          message: `${value} overflows the page sideways`,
-        })
-        .toBeLessThanOrEqual(0);
+      await expectNoSidewaysScroll(
+        page,
+        `${value} overflows the page sideways`,
+      );
     }
     await show("large-hand");
     await expect(
@@ -568,73 +548,6 @@ test.describe("Looking at the Uno table in a real room", () => {
     });
   });
 
-  test("A phone held sideways shows a few seats and +N for the rest, keeping whoever is playing", async ({
-    page,
-  }) => {
-    const { show } = await openTable(page, "ten-players");
-    await page.setViewportSize({ width: 874, height: 402 });
-    const seats = page.getByRole("list", { name: "Players" });
-    const state = async () =>
-      seats.evaluate((list) => {
-        const box = list.getBoundingClientRect();
-        const visible = [...list.querySelectorAll("li:not([data-extra])")]
-          .filter((li) => !li.getAttribute("aria-hidden"))
-          .map((li) => li.getBoundingClientRect());
-        const current = list
-          .querySelector("[data-current]")
-          ?.hasAttribute("data-extra");
-        return {
-          shown: visible.length,
-          one: list.scrollHeight <= box.height + 1,
-          currentShown: current === false,
-          more: list.querySelector("li[aria-hidden='true']")?.textContent,
-        };
-      });
-
-    await test.step("Given ten players, then three show and +7 stands for the rest", async () => {
-      const now = await state();
-      expect(now.shown).toBe(3);
-      expect(now.more).toBe("+7");
-      expect(now.one).toBe(true);
-      await expect(seats.getByRole("listitem")).toHaveCount(10);
-    });
-
-    await test.step("When a late seat is to move, then that seat is one of the three", async () => {
-      await show("ten-players-late");
-      await expect.poll(async () => (await state()).currentShown).toBe(true);
-      expect((await state()).shown).toBe(3);
-    });
-  });
-
-  test("A phone held sideways keeps the piles, buttons and hand on screen", async ({
-    page,
-  }) => {
-    const { show } = await openTable(page, "two-players");
-    for (const { name, width, height } of sidewaysPhones) {
-      await page.setViewportSize({ width, height });
-      for (const scenario of [
-        "two-players",
-        "catch-uno",
-        "two-cards",
-      ] as const) {
-        await show(scenario);
-        await expectTurnOnScreen(page, `${scenario} on a ${name}`);
-        await expectWholeHandShowing(page);
-      }
-      // A hand of 50 or more cards wraps into rows and can be scrolled to, but
-      // still shows every card, as does a full table of ten
-      for (const scenario of ["large-hand", "ten-players"] as const) {
-        await show(scenario);
-        await expect
-          .poll(() => overflowOf(page), {
-            message: `${scenario} overflows sideways on a ${name}`,
-          })
-          .toBeLessThanOrEqual(0);
-        await expectWholeHandShowing(page);
-      }
-    }
-  });
-
   test("The host's room buttons are in one menu while the table shows", async ({
     page,
   }) => {
@@ -687,32 +600,25 @@ test.describe("Looking at the Uno table in a real room", () => {
     async ({ page }) => {
       await openTable(page, "two-players");
       const menu = page.getByRole("button", { name: /^Room \w{4}, options$/ });
-      const confetti = page.getByRole("menuitem", { name: "Unleash confetti" });
+      const dropdown = page.getByRole("menu");
       const walk = async (names: RegExp[]) => {
         await menu.focus();
         await page.keyboard.press("Enter");
-        // Keys sent before the items have mounted are lost
-        await expect(
-          page.getByRole("menuitem", { name: /^Copy join link$/ }),
-        ).toBeVisible();
+        await expect(dropdown.getByRole("menuitem")).toHaveCount(names.length);
+        // Mantine moves focus into the menu after its items have mounted.
+        await expect(dropdown.and(page.locator(":focus-within"))).toBeVisible();
         for (const name of names) {
           await page.keyboard.press("ArrowDown");
-          await expect(page.getByRole("menuitem", { name })).toBeFocused();
+          await expect(dropdown.getByRole("menuitem", { name })).toBeFocused();
         }
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("menu")).toBeHidden();
+        await expect(dropdown).toBeHidden();
         await expect(menu).toBeFocused();
       };
 
       await test.step("Given a desktop or upright screen, the arrow keys visit every item and none is hidden", async () => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await walk([/^Copy join link$/, /^End round$/, /^End room$/]);
-        await menu.focus();
-        await page.keyboard.press("Enter");
-        await expect(confetti).toHaveCount(0);
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("menu")).toBeHidden();
-        await expect(menu).toBeFocused();
       });
 
       await test.step("When the phone is held sideways, the header's buttons are in the menu too", async () => {
@@ -730,8 +636,7 @@ test.describe("Looking at the Uno table in a real room", () => {
 
   test("A host with no room to end can still leave", async ({ page }) => {
     await signIn(page);
-    await page.goto("/games/uno");
-    await page.getByRole("button", { name: "Create a room" }).click();
+    await createRoom(page);
     const menu = page.getByRole("button", { name: /^Room \w{4}, options$/ });
 
     await test.step("Given a host who has made a room but not joined it, the menu has a way out", async () => {
@@ -781,7 +686,7 @@ test.describe("Looking at the Uno table in a real room", () => {
       // Held, not refused: Firestore takes about ten seconds to give up on a
       // request, and calls a refused one offline at once
       await page.route(
-        (url) => url.host === process.env.FIRESTORE_EMULATOR_HOST,
+        (url) => url.host === FIRESTORE_BROWSER_HOST,
         () => new Promise<void>(() => undefined),
       );
       await page.reload();
@@ -799,49 +704,6 @@ test.describe("Looking at the Uno table in a real room", () => {
         page.getByRole("menuitem", { name: "Leave game" }),
       ).toHaveCount(0);
       await page.unrouteAll({ behavior: "ignoreErrors" });
-    });
-  });
-
-  test("Notices stack instead of covering each other on a phone held sideways", async ({
-    page,
-    context,
-  }) => {
-    await openTable(page, "two-players");
-    await page.setViewportSize({ width: 874, height: 402 });
-    const reconnecting = page.getByText(
-      "Reconnecting. Moves are unavailable.",
-      {
-        exact: true,
-      },
-    );
-    // Next's own route announcer is also an alert, so find ours by its words
-    const failure = page
-      .getByRole("alert")
-      .filter({ hasText: "Moves are unavailable until you are back" });
-
-    await test.step("Given the phone goes offline and a move fails", async () => {
-      await context.setOffline(true);
-      await expect(reconnecting).toBeVisible();
-      await page
-        .getByRole("list", { name: /^Your hand/ })
-        .getByRole("button", { name: /, play$/ })
-        .first()
-        .click({ position: CORNER });
-      await expect(failure).toBeVisible();
-    });
-
-    await test.step("Then the two messages do not overlap", async () => {
-      const box = async (locator: ReturnType<Page["locator"]>) =>
-        (await locator.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
-      const message = await box(reconnecting);
-      const alert = await box(failure);
-      expect(message.height).toBeGreaterThan(0);
-      expect(alert.height).toBeGreaterThan(0);
-      const apart =
-        message.y >= alert.y + alert.height - 1 ||
-        alert.y >= message.y + message.height - 1;
-      expect(apart).toBe(true);
-      await context.setOffline(false);
     });
   });
 
@@ -962,56 +824,6 @@ test.describe("Looking at the Uno table in a real room", () => {
     });
   });
 
-  test("The players stay readable at 200% zoom on a phone held sideways", async ({
-    page,
-  }) => {
-    const { show } = await openTable(page, "two-players");
-    // 874 by 402 at 200% zoom
-    await page.setViewportSize({ width: 437, height: 201 });
-    await show("two-players");
-    const seats = page.getByRole("list", { name: "Players" });
-
-    await test.step("Then the seats have a row of their own, wide enough to read", async () => {
-      await expect
-        .poll(async () => (await seats.boundingBox())?.width ?? 0)
-        .toBeGreaterThanOrEqual(300);
-      // Nothing is cut off, and the names are visible, not only the card backs
-      expect(
-        await seats.evaluate((list) => list.scrollWidth - list.clientWidth),
-      ).toBeLessThanOrEqual(0);
-      await expect(seats.getByText("You", { exact: true })).toBeVisible();
-      await expect(seats.getByText("Laura", { exact: true })).toBeVisible();
-    });
-
-    await test.step("And the row sits under the strip, not over the table", async () => {
-      const box = async (locator: ReturnType<Page["locator"]>) =>
-        (await locator.boundingBox()) ?? { y: 0, height: 0 };
-      const strip = await box(page.getByRole("button", { name: /^Room / }));
-      const row = await box(seats);
-      const pile = await box(page.getByRole("button", { name: /^Draw pile/ }));
-      expect(row.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
-      expect(pile.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
-      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
-    });
-  });
-
-  test("The draw pile stays big enough to use at 200% zoom on a phone held sideways", async ({
-    page,
-  }) => {
-    await openTable(page, "two-players");
-    // 874 by 402 at 200% zoom
-    await page.setViewportSize({ width: 437, height: 201 });
-    const pile = page.getByRole("button", { name: /^Draw pile/ });
-    await expect(pile).toBeVisible();
-    await expect
-      .poll(async () => (await pile.boundingBox())?.width ?? 0)
-      .toBeGreaterThanOrEqual(44);
-    const box = await pile.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    // The page scrolls to the rest, and never sideways
-    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
-  });
-
   test("The colour in play, your turn and Uno are easy to see", async ({
     page,
   }) => {
@@ -1031,25 +843,195 @@ test.describe("Looking at the Uno table in a real room", () => {
       page.getByRole("button", { name: "Uno said" }),
     ).not.toHaveAttribute("data-ready");
   });
-
-  test("Stays inside a 320 pixel wide screen and at 200% zoom", async ({
-    page,
-  }) => {
-    const { show } = await openTable(page, "long-names");
-    for (const width of [320, 640]) {
-      await page.setViewportSize({ width, height: 700 });
-      for (const { value } of scenarios) {
-        await show(value);
-        await expect
-          .poll(() => overflowOf(page), {
-            message: `${value} overflows at ${String(width)} pixels`,
-          })
-          .toBeLessThanOrEqual(0);
-        await expectWholeHandShowing(page);
-      }
-    }
-  });
 });
+
+// These set their own window sizes, so the two phone projects would repeat each
+// other. WebKit and desktop Chrome cover both engines
+test.describe(
+  "Looking at the Uno table at other window sizes",
+  { tag: "@no-android" },
+  () => {
+    test.slow();
+
+    test("A phone held sideways shows a few seats and +N for the rest, keeping whoever is playing", async ({
+      page,
+    }) => {
+      const { show } = await openTable(page, "ten-players");
+      await page.setViewportSize({ width: 874, height: 402 });
+      const seats = page.getByRole("list", { name: "Players" });
+      const state = async () =>
+        seats.evaluate((list) => {
+          const box = list.getBoundingClientRect();
+          const visible = [...list.querySelectorAll("li:not([data-extra])")]
+            .filter((li) => !li.getAttribute("aria-hidden"))
+            .map((li) => li.getBoundingClientRect());
+          const current = list
+            .querySelector("[data-current]")
+            ?.hasAttribute("data-extra");
+          return {
+            shown: visible.length,
+            one: list.scrollHeight <= box.height + 1,
+            currentShown: current === false,
+            more: list.querySelector("li[aria-hidden='true']")?.textContent,
+          };
+        });
+
+      await test.step("Given ten players, then three show and +7 stands for the rest", async () => {
+        const now = await state();
+        expect(now.shown).toBe(3);
+        expect(now.more).toBe("+7");
+        expect(now.one).toBe(true);
+        await expect(seats.getByRole("listitem")).toHaveCount(10);
+      });
+
+      await test.step("When a late seat is to move, then that seat is one of the three", async () => {
+        await show("ten-players-late");
+        await expect.poll(async () => (await state()).currentShown).toBe(true);
+        expect((await state()).shown).toBe(3);
+      });
+    });
+
+    test("A phone held sideways keeps the piles, buttons and hand on screen", async ({
+      page,
+    }) => {
+      const { show } = await openTable(page, "two-players");
+      for (const { name, width, height } of sidewaysPhones) {
+        await page.setViewportSize({ width, height });
+        for (const scenario of [
+          "two-players",
+          "catch-uno",
+          "two-cards",
+        ] as const) {
+          await show(scenario);
+          await expectTurnOnScreen(page, `${scenario} on a ${name}`);
+          await expectWholeHandShowing(page);
+        }
+        // A hand of 50 or more cards wraps into rows and can be scrolled to, but
+        // still shows every card, as does a full table of ten
+        for (const scenario of ["large-hand", "ten-players"] as const) {
+          await show(scenario);
+          await expectNoSidewaysScroll(
+            page,
+            `${scenario} overflows sideways on a ${name}`,
+          );
+          await expectWholeHandShowing(page);
+        }
+      }
+    });
+
+    test("Notices stack instead of covering each other on a phone held sideways", async ({
+      page,
+      context,
+    }) => {
+      await openTable(page, "two-players");
+      await page.setViewportSize({ width: 874, height: 402 });
+      const reconnecting = page.getByText(
+        "Reconnecting. Moves are unavailable.",
+        {
+          exact: true,
+        },
+      );
+      // Next's own route announcer is also an alert, so find ours by its words
+      const failure = page
+        .getByRole("alert")
+        .filter({ hasText: "Moves are unavailable until you are back" });
+
+      await test.step("Given the phone goes offline and a move fails", async () => {
+        await context.setOffline(true);
+        await expect(reconnecting).toBeVisible();
+        await page
+          .getByRole("list", { name: /^Your hand/ })
+          .getByRole("button", { name: /, play$/ })
+          .first()
+          .click({ position: CORNER });
+        await expect(failure).toBeVisible();
+      });
+
+      await test.step("Then the two messages do not overlap", async () => {
+        const box = async (locator: ReturnType<Page["locator"]>) =>
+          (await locator.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+        const message = await box(reconnecting);
+        const alert = await box(failure);
+        expect(message.height).toBeGreaterThan(0);
+        expect(alert.height).toBeGreaterThan(0);
+        const apart =
+          message.y >= alert.y + alert.height - 1 ||
+          alert.y >= message.y + message.height - 1;
+        expect(apart).toBe(true);
+        await context.setOffline(false);
+      });
+    });
+
+    test("The players stay readable at 200% zoom on a phone held sideways", async ({
+      page,
+    }) => {
+      const { show } = await openTable(page, "two-players");
+      // 874 by 402 at 200% zoom
+      await page.setViewportSize({ width: 437, height: 201 });
+      await show("two-players");
+      const seats = page.getByRole("list", { name: "Players" });
+
+      await test.step("Then the seats have a row of their own, wide enough to read", async () => {
+        await expect
+          .poll(async () => (await seats.boundingBox())?.width ?? 0)
+          .toBeGreaterThanOrEqual(300);
+        // Nothing is cut off, and the names are visible, not only the card backs
+        expect(
+          await seats.evaluate((list) => list.scrollWidth - list.clientWidth),
+        ).toBeLessThanOrEqual(0);
+        await expect(seats.getByText("You", { exact: true })).toBeVisible();
+        await expect(seats.getByText("Laura", { exact: true })).toBeVisible();
+      });
+
+      await test.step("And the row sits under the strip, not over the table", async () => {
+        const box = async (locator: ReturnType<Page["locator"]>) =>
+          (await locator.boundingBox()) ?? { y: 0, height: 0 };
+        const strip = await box(page.getByRole("button", { name: /^Room / }));
+        const row = await box(seats);
+        const pile = await box(
+          page.getByRole("button", { name: /^Draw pile/ }),
+        );
+        expect(row.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
+        expect(pile.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
+        await expectNoSidewaysScroll(page);
+      });
+    });
+
+    test("The draw pile stays big enough to use at 200% zoom on a phone held sideways", async ({
+      page,
+    }) => {
+      await openTable(page, "two-players");
+      // 874 by 402 at 200% zoom
+      await page.setViewportSize({ width: 437, height: 201 });
+      const pile = page.getByRole("button", { name: /^Draw pile/ });
+      await expect(pile).toBeVisible();
+      await expect
+        .poll(async () => (await pile.boundingBox())?.width ?? 0)
+        .toBeGreaterThanOrEqual(44);
+      const box = await pile.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // The page scrolls to the rest, and never sideways
+      await expectNoSidewaysScroll(page);
+    });
+
+    test("Stays inside a 320 pixel wide screen and at 200% zoom", async ({
+      page,
+    }) => {
+      const { show } = await openTable(page, "long-names");
+      for (const width of [320, 640]) {
+        await page.setViewportSize({ width, height: 700 });
+        for (const { value } of scenarios) {
+          await show(value);
+          await expectNoSidewaysScroll(
+            page,
+            `${value} overflows at ${String(width)} pixels`,
+          );
+          await expectWholeHandShowing(page);
+        }
+      }
+    });
+  },
+);
 
 for (const scheme of schemes) {
   test.describe(

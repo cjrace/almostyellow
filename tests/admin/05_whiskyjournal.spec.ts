@@ -1,21 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "../playwright";
-import { getCredentials } from "./helpers";
-import { BASE_URL } from "../ports.mts";
+import { whiskies } from "../firebase/fixtures";
+import { database } from "../firebase/admin";
+import { whiskyTypeLabels } from "../../src/whiskyjournal/whiskytypes";
+import { signIn } from "./helpers";
 
 // Every test running at the same time shares the one journal, so this only
 // changes a whisky it adds itself, with a name of its own
-
-async function signInTo(page: Page, path: string) {
-  const { email, password } = getCredentials();
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}${path}`);
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await Promise.all([
-    page.waitForURL(path, { timeout: 15_000 }),
-    page.getByRole("button", { name: "Log in" }).click(),
-  ]);
-}
 
 // Each rating is a set of radio buttons labelled with their values. The
 // price goes up to 3 and the whisky rating up to 5, so the rating comes second.
@@ -44,7 +35,7 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
   const name = `Test whisky ${randomUUID().slice(0, 8)}`;
 
   await test.step("When a signed-in admin adds a whisky, it shows in the journal", async () => {
-    await signInTo(page, "/admin/whiskyjournal/add");
+    await signIn(page, { to: "/admin/whiskyjournal/add" });
     await page.getByLabel("Name").fill(name);
     // A new distillery can be typed, and an existing region picked
     await page
@@ -58,8 +49,31 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
       page.getByRole("combobox", { name: "Country (plus region if Scotland)" }),
     ).toHaveValue("Ireland");
     await page.getByLabel("Age").fill("12");
-    await page.getByPlaceholder("Select grain").click();
-    await page.getByRole("option", { name: "Single malt" }).click();
+    const type = page.getByRole("combobox", { name: "Whisky type" });
+    await type.click();
+    await expect(page.getByRole("option")).toHaveText(whiskyTypeLabels);
+    await page.getByRole("option", { name: "Corn", exact: true }).click();
+    await expect(type).toHaveAccessibleDescription(/maize-based/);
+    // Choosing the same option again clears it, and its definition
+    await type.click();
+    await page.getByRole("option", { name: "Corn", exact: true }).click();
+    await expect(type).toHaveValue("");
+    await expect(page.getByText("maize-based")).toBeHidden();
+    await type.click();
+    await page.getByRole("option", { name: "Tennessee whiskey" }).click();
+    await expect(type).toHaveAccessibleDescription(/maple charcoal/);
+
+    // Comparing the types leaves what has been typed alone
+    const guide = page.getByRole("button", {
+      name: "View all whisky type definitions",
+    });
+    await guide.click();
+    await expect(page.getByRole("term")).toHaveText(whiskyTypeLabels);
+    await guide.click();
+    await expect(page.getByRole("term").first()).toBeHidden();
+    await expect(page.getByLabel("Name")).toHaveValue(name);
+    await expect(type).toHaveValue("Tennessee whiskey");
+
     await page.getByLabel("ABV").fill("46");
     await rate(page, 4, 2);
     await page.getByLabel("Notes").fill("Added by a test");
@@ -72,6 +86,13 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
     await expect(card(page, name)).toContainText("46%");
     await expect(card(page, name)).toContainText("Test distillery");
     await expect(card(page, name)).toContainText("Ireland");
+    await card(page, name)
+      .getByRole("button", {
+        name: "Tennessee whiskey, whisky type definition",
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("maple charcoal");
+    await page.keyboard.press("Escape");
   });
 
   await test.step("When they edit it, the change shows", async () => {
@@ -79,6 +100,9 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
       .getByRole("link", { name: `Edit ${name}` })
       .click();
     await expect(page.getByLabel("Name")).toHaveValue(name);
+    const type = page.getByRole("combobox", { name: "Whisky type" });
+    await expect(type).toHaveValue("Tennessee whiskey");
+    await expect(type).toHaveAccessibleDescription(/maple charcoal/);
     await page.getByLabel("Notes").fill("Edited by a test");
     await Promise.all([
       page.waitForURL("/whiskyjournal"),
@@ -103,10 +127,33 @@ test("Can add, edit and delete a whisky", async ({ page }) => {
   });
 });
 
+// The forms can't save a type they don't know, so this writes one directly
+test("A whisky with an unknown type is shown as stored", async ({ page }) => {
+  const doc = database().collection("whiskies").doc();
+  const name = `Unknown type ${randomUUID().slice(0, 8)}`;
+  const updatedAt = new Date(); // Not the fixtures' date, which tests count
+  await doc.create({ ...whiskies[0], name, grain: "Poitín", updatedAt });
+
+  try {
+    await page.goto("/whiskyjournal");
+    await expect(card(page, name)).toContainText("Poitín");
+    await expect(
+      card(page, name).getByRole("button", { name: /Poitín/ }),
+    ).toHaveCount(0);
+
+    await signIn(page, { to: `/admin/whiskyjournal/${doc.id}/edit` });
+    await page.getByRole("button", { name: "Update Whisky" }).click();
+    await expect(page.getByText("Select a valid whisky type.")).toBeVisible();
+    expect((await doc.get()).get("grain")).toBe("Poitín");
+  } finally {
+    await doc.delete();
+  }
+});
+
 test("Editing a whisky that does not exist shows not found", async ({
   page,
 }) => {
-  await signInTo(page, "/admin");
+  await signIn(page, { to: "/admin" });
   await page.goto("/admin/whiskyjournal/no-such-whisky/edit");
   await expect(page.getByText("Whisky not found (404)")).toBeVisible();
 });

@@ -7,6 +7,8 @@ allowBuilds:
   unrs-resolver: true
 
 overrides:
+  "semver@6": "6.3.2"
+  "vitest>vite": "8.3.7"
   flatted: ">=3.4.2"
   postcss: "8.5.31"
   js-yaml: "4.3.2"

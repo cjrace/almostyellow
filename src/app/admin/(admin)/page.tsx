@@ -1,8 +1,9 @@
-import { Title, Group, Space } from "@mantine/core";
+import { Title } from "@mantine/core";
 import { Metadata } from "next";
 import Header from "@/components/header";
-import ButtonLink from "@/components/buttonlink";
+import Tile from "@/components/tile";
 import { SignOutButton } from "@/components/SignOutButton";
+import tiles from "@/styles/tiles.module.css";
 import {
   IconShoppingCart,
   IconBeach,
@@ -22,65 +23,46 @@ const crumbitems = [
 
 export default function Admin() {
   return (
-    <>
-      <Header crumbs={crumbitems} />
+    <div className={tiles.screen}>
+      <Header crumbs={crumbitems} title={<Title>Admin</Title>} />
 
       <main id="main-content">
-        <Title ta="center">Admin</Title>
-
-        <Space h="xl" />
-
-        <Group justify="center" gap="xl">
-          <ButtonLink
-            leftSection={<IconShoppingCart />}
-            variant="default"
-            size="xl"
+        <div className={tiles.grid}>
+          <Tile
             href="/admin/chopinliszt"
-          >
-            Chopin Liszt
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconBeach />}
-            variant="default"
-            size="xl"
+            icon={<IconShoppingCart />}
+            title="Chopin Liszt"
+            color="yellow"
+            size="big"
+          />
+          <Tile
             href="/admin/holidays"
-          >
-            Our holidays!
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconWorld />}
-            variant="default"
-            size="xl"
+            icon={<IconBeach />}
+            title="Our holidays!"
+            color="blue"
+          />
+          <Tile
             href="/admin/worldmap"
-          >
-            Update the world map
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconGlass />}
-            variant="default"
-            size="xl"
+            icon={<IconWorld />}
+            title="Update the world map"
+            color="green"
+          />
+          <Tile
             href="/admin/whiskyjournal/add"
-          >
-            Add new whisky
-          </ButtonLink>
-
-          <ButtonLink
-            leftSection={<IconMovie />}
-            variant="default"
-            size="xl"
+            icon={<IconGlass />}
+            title="Add new whisky"
+            color="orange"
+          />
+          <Tile
             href="/admin/films/add"
-          >
-            Add new film
-          </ButtonLink>
-        </Group>
-
-        <Space h="lg" />
+            icon={<IconMovie />}
+            title="Add new film"
+            color="violet"
+          />
+        </div>
 
         <SignOutButton />
       </main>
-    </>
+    </div>
   );
 }

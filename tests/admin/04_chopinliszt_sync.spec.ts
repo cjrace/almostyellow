@@ -1,13 +1,26 @@
-import { randomUUID } from "node:crypto";
-import {
-  test as base,
-  expect,
-  type Page,
-  waitsForHydration,
-} from "../playwright";
-import { getCredentials, getSecondCredentials } from "./helpers";
+import { expect, type Page } from "../playwright";
+import { database } from "../firebase/admin";
 import { users } from "../firebase/fixtures";
-import { BASE_URL } from "../ports.mts";
+import { FIRESTORE_BROWSER_HOST } from "../ports.mts";
+import { loginUrl, submitLogin } from "./helpers";
+import {
+  addItems,
+  addItemsToList,
+  chooseList,
+  createList,
+  expandList,
+  goOffline,
+  item,
+  listHeading,
+  openBothLists,
+  openList,
+  savedItem,
+  shownOrder,
+  startList,
+  SYNC,
+  uniqueName,
+  test,
+} from "./chopinliszt";
 
 // How the list behaves for the people using it, each tested below:
 //
@@ -25,103 +38,24 @@ import { BASE_URL } from "../ports.mts";
 //   when they reconnect.
 // - If one person deletes an item, it stays deleted. A change to it from the
 //   other person's phone is dropped, and they see a message saying so.
+// - Below the main list are extra lists, collapsed when the page opens, though
+//   one opened earlier in the tab stays open after a reload. Either person can
+//   create, rename and delete them, and add, tick and clear items on them as
+//   on the main list. Deleting a list asks first, and deletes its items. An
+//   item added offline to a list deleted meanwhile is dropped, and the add
+//   dialog says when its list has been deleted on the other device.
+// - An item's handle opens a menu that can move it to another list. The other
+//   phone sees it move, and the menu stays open if the handle scrolls out of
+//   view.
 //
-// Alice and Bob each have the list open in their own browser, as on two
-// phones. Every test running at the same time shares the one list, so each
-// test only adds and changes items with names of its own.
-
-const test = base.extend<{ bobPage: Page }>({
-  bobPage: async ({ browser }, use) => {
-    const context = await browser.newContext({
-      baseURL: `${BASE_URL}/`,
-    });
-    await use(waitsForHydration(await context.newPage()));
-    await context.close();
-  },
-});
+// 05_chopinliszt_order.spec.ts covers putting items in a different order.
+// This file runs once per browser engine. The menu scrolling test sets its
+// own viewport.
 
 // Signs in twice per test, which takes longer than the default allows
 test.beforeEach(() => {
   test.slow();
 });
-
-// Firestore retries with a growing delay after losing the connection, so
-// changes made offline can take a while to arrive
-const SYNC = { timeout: 30_000 };
-
-async function openList(
-  page: Page,
-  { email, password }: { email: string; password: string },
-) {
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}/admin/chopinliszt`);
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await Promise.all([
-    page.waitForURL("/admin/chopinliszt", { timeout: 15_000 }),
-    page.getByRole("button", { name: "Log in" }).click(),
-  ]);
-  // Only shown once the list has loaded
-  await expect(
-    page.getByRole("button", { name: "Add new item(s)" }),
-  ).toBeVisible();
-}
-
-async function openBothLists(alice: Page, bob: Page) {
-  await Promise.all([
-    openList(alice, getCredentials()),
-    openList(bob, getSecondCredentials()),
-  ]);
-}
-
-async function addItems(page: Page, ...texts: string[]) {
-  await page.getByRole("button", { name: "Add new item(s)" }).click();
-  await page
-    .getByPlaceholder("Add new items, one per line...")
-    .fill(texts.join("\n"));
-  await page
-    .getByRole("button", { name: "Add item(s) and close modal" })
-    .click();
-  for (const text of texts) await expect(item(page, text)).toBeVisible();
-}
-
-// Waits until everything on the page has been saved, so only changes made
-// from here on are left waiting
-async function goOffline(page: Page) {
-  // The visible warning is delayed by a second, so its absence is not an ACK.
-  await expect(page.locator("#add-items")).not.toHaveAttribute(
-    "data-pending",
-    SYNC,
-  );
-  await page.context().setOffline(true);
-}
-
-// What Firestore has saved for an item, read from the emulator. The page's
-// "Not synced yet" label only shows once a change has been waiting for a
-// second, so its absence does not mean the change has been saved.
-async function savedItem(id: string | null) {
-  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
-  const project = String(process.env.FIREBASE_PROJECT_ID);
-  const response = await fetch(
-    `http://${host}/v1/projects/${project}/databases/(default)/documents/shoppingItems/${String(id)}`,
-    { headers: { Authorization: "Bearer owner" } },
-  );
-  return response.ok
-    ? ((await response.json()) as {
-        fields: {
-          checked: { booleanValue: boolean };
-          updatedBy: { stringValue: string };
-        };
-      })
-    : null;
-}
-
-function uniqueName(label: string) {
-  return `${label} ${randomUUID().slice(0, 8)}`;
-}
-
-function item(page: Page, text: string) {
-  return page.getByRole("checkbox", { name: text, exact: true });
-}
 
 test("Changes on one device show on the other without a refresh", async ({
   page,
@@ -145,7 +79,7 @@ for (const shortcut of ["Control+Enter", "Meta+Enter"]) {
     page,
   }) => {
     const flour = uniqueName("Flour");
-    await openList(page, getCredentials());
+    await openList(page);
 
     await page.getByRole("button", { name: "Add new item(s)" }).click();
     await page.getByPlaceholder("Add new items, one per line...").fill(flour);
@@ -218,7 +152,7 @@ test("Changes made offline sync after reconnecting", async ({
 
 test("Leaving with changes not yet saved asks first", async ({ page }) => {
   const rice = uniqueName("Rice");
-  await openList(page, getCredentials());
+  await openList(page);
   await addItems(page, rice);
 
   await goOffline(page);
@@ -243,7 +177,7 @@ test.describe("Someone leaving Chopin Liszt", () => {
     }) => {
       const rice = uniqueName("Rice");
       const firestoreRequest = (url: URL) =>
-        url.host === process.env.FIRESTORE_EMULATOR_HOST;
+        url.host === FIRESTORE_BROWSER_HOST;
 
       await test.step("Given an unsent change while the rest of the site is reachable", async () => {
         await openBothLists(page, bobPage);
@@ -309,11 +243,8 @@ async function openWithoutSignal(page: Page) {
     await page.context().setOffline(true);
     await route.abort("internetdisconnected");
   });
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}/admin/chopinliszt`);
-  const { email, password } = getCredentials();
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.goto(loginUrl("/admin/chopinliszt"));
+  await submitLogin(page);
 }
 
 test("Opening the list without signal says it needs a connection", async ({
@@ -390,8 +321,8 @@ test("When both change the same item, the change saved last wins", async ({
   // Bob's changes have reached Firestore, and Alice's is still waiting
   await expect
     .poll(async () => {
-      const saved = (await savedItem(teaId))?.fields;
-      return [saved?.checked.booleanValue, saved?.updatedBy.stringValue];
+      const saved = await savedItem(teaId);
+      return [saved?.checked, saved?.updatedBy];
     })
     .toEqual([false, users.bob.uid]);
   await expect(page.getByText("Not synced yet")).toHaveCount(1);
@@ -401,4 +332,318 @@ test("When both change the same item, the change saved last wins", async ({
   await expect(item(bobPage, tea)).toBeChecked(SYNC);
   await expect(item(page, tea)).toBeChecked();
   await expect(page.getByText("Not synced yet")).toHaveCount(0);
+});
+
+test("Extra lists start collapsed", async ({ page }) => {
+  await openList(page);
+  const hardware = listHeading(page, "Hardware");
+  await expect(hardware).toHaveAttribute("aria-expanded", "false");
+  await expect(hardware).toContainText("1 to get");
+  await expect(item(page, "Light bulbs")).toBeHidden();
+
+  await hardware.click();
+  await expect(item(page, "Light bulbs")).toBeVisible();
+});
+
+// The values of one field across a collection, as Firestore has saved them
+async function savedValues(collectionName: string, field: string) {
+  const { docs } = await database().collection(collectionName).get();
+  return docs.map((document) => document.get(field) as unknown);
+}
+
+test("An extra list can be created, filled, renamed and deleted on one device and the other sees each change", async ({
+  page,
+  bobPage,
+}) => {
+  const garden = uniqueName("Garden");
+  const shed = uniqueName("Shed");
+  const seeds = uniqueName("Seeds");
+  const compost = uniqueName("Compost");
+  await openBothLists(page, bobPage);
+
+  await test.step("When Alice creates a list and adds to it, Bob sees it collapsed", async () => {
+    await createList(page, garden);
+    await expect(listHeading(bobPage, garden)).toContainText("Empty");
+    await addItemsToList(page, garden, seeds, compost);
+    await expect(listHeading(bobPage, garden)).toContainText("2 to get");
+    await expect(item(bobPage, seeds)).toBeHidden();
+  });
+
+  await test.step("When Bob opens it and ticks an item, Alice sees it ticked", async () => {
+    await expandList(bobPage, garden);
+    await item(bobPage, seeds).click();
+    await expect(item(page, seeds)).toBeChecked();
+    await expect(listHeading(page, garden)).toContainText("1 to get");
+    // Items on an extra list stay off the main list
+    await expect(item(page, seeds)).toHaveCount(1);
+  });
+
+  await test.step("When Alice renames it, Bob sees the new name", async () => {
+    await page.getByRole("button", { name: `Options for ${garden}` }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    const name = page.getByRole("textbox", { name: "List name" });
+    await expect(name).toHaveValue(garden);
+    await name.fill(shed);
+    await page.keyboard.press("Enter");
+    await expect(listHeading(bobPage, shed)).toBeVisible();
+    await expect(item(bobPage, compost)).toBeVisible();
+  });
+
+  await test.step("When Bob deletes it, he is asked first, then it goes for both with its items", async () => {
+    await bobPage.getByRole("button", { name: `Options for ${shed}` }).click();
+    await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+    const dialog = bobPage.getByRole("dialog", { name: `Delete ${shed}?` });
+    await expect(dialog).toContainText(
+      "along with 1 item still to get and 1 completed item",
+    );
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(item(bobPage, compost)).toBeVisible();
+
+    await bobPage.getByRole("button", { name: `Options for ${shed}` }).click();
+    await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete list" }).click();
+    await expect(
+      bobPage.getByRole("button", { name: "New list" }),
+    ).toBeFocused();
+    for (const list of [page, bobPage]) {
+      await expect(
+        list.getByRole("button", { name: `Options for ${shed}` }),
+      ).toBeHidden();
+      await expect(item(list, compost)).toBeHidden();
+    }
+    await expect
+      .poll(() => savedValues("shoppingLists", "name"))
+      .not.toContain(shed);
+    const savedItems = await savedValues("shoppingItems", "text");
+    expect(savedItems).not.toContain(seeds);
+    expect(savedItems).not.toContain(compost);
+  });
+});
+
+test("An item added offline to a list deleted on another device is dropped", async ({
+  page,
+  bobPage,
+}) => {
+  const loft = uniqueName("Loft");
+  const boxes = uniqueName("Boxes");
+  await openBothLists(page, bobPage);
+  await createList(page, loft);
+  await expandList(bobPage, loft);
+
+  await goOffline(page);
+  await addItemsToList(page, loft, boxes);
+
+  await bobPage.getByRole("button", { name: `Options for ${loft}` }).click();
+  await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+  await bobPage.getByRole("button", { name: "Delete list" }).click();
+  await expect(
+    bobPage.getByRole("button", { name: `Options for ${loft}` }),
+  ).toBeHidden();
+  await expect
+    .poll(() => savedValues("shoppingLists", "name"))
+    .not.toContain(loft);
+
+  await page.context().setOffline(false);
+  await expect(page.getByText("A change could not be saved")).toBeVisible(SYNC);
+  await expect(item(page, boxes)).toBeHidden();
+  await expect(item(bobPage, boxes)).toBeHidden();
+});
+
+test("An extra list opened earlier stays open after a reload", async ({
+  page,
+}) => {
+  await openList(page);
+  await expandList(page, "Hardware");
+  await page.reload();
+  await expect(listHeading(page, "Hardware")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(item(page, "Light bulbs")).toBeVisible();
+});
+
+test("A new list can be filled straight away, and ticked items cleared", async ({
+  page,
+}) => {
+  const party = uniqueName("Party");
+  const balloons = uniqueName("Balloons");
+  const candles = uniqueName("Candles");
+  await openList(page);
+
+  await test.step("When Alice creates a list, she can fill it straight away", async () => {
+    await startList(page, party);
+    await page
+      .getByPlaceholder("Add new items, one per line...")
+      .fill(`${balloons}\n${candles}`);
+    await page
+      .getByRole("button", { name: "Add item(s) and close modal" })
+      .click();
+    await expect(listHeading(page, party)).toContainText("2 to get");
+    await expect(listHeading(page, party)).toBeFocused();
+  });
+
+  await test.step("When she ticks both and clears them, the list is empty", async () => {
+    await item(page, balloons).click();
+    // Ticking moves the other item up, so wait or the next click can miss
+    await expect(listHeading(page, party)).toContainText("1 to get");
+    await item(page, candles).click();
+    await expect(listHeading(page, party)).toContainText("All done");
+    await page
+      .getByRole("button", { name: `Clear completed from ${party}` })
+      .click();
+    await expect(item(page, balloons)).toBeHidden();
+    await expect(item(page, candles)).toBeHidden();
+    await expect(listHeading(page, party)).toContainText("Empty");
+    await expect(listHeading(page, party)).toBeFocused();
+  });
+});
+
+test("The add dialog says when its list was deleted on another device, and keeps what was typed", async ({
+  page,
+  bobPage,
+}) => {
+  const attic = uniqueName("Attic");
+  const lamp = uniqueName("Lamp");
+  await openBothLists(page, bobPage);
+  await startList(page, attic);
+  const text = page.getByPlaceholder("Add new items, one per line...");
+  await text.fill(lamp);
+
+  await bobPage.getByRole("button", { name: `Options for ${attic}` }).click();
+  await bobPage.getByRole("menuitem", { name: "Delete" }).click();
+  await bobPage.getByRole("button", { name: "Delete list" }).click();
+
+  await expect(
+    page.getByText(
+      "This list was deleted on another device. Choose another list.",
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  await expect(text).toHaveValue(lamp);
+
+  await chooseList(page, "Food shop");
+  await page
+    .getByRole("button", { name: "Add item(s) and close modal" })
+    .click();
+  await expect(item(bobPage, lamp)).toBeVisible();
+});
+
+test("Focus stays on an item when another is added on the other device", async ({
+  page,
+  bobPage,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread);
+  // The only item on its list still has a handle, to move it to another list
+  const handle = page.getByRole("button", { name: `Move ${bread}` });
+  await expect(handle).toBeVisible();
+  await expect(handle).toHaveAccessibleDescription(
+    "Tap, or press enter, to move the item to another list.",
+  );
+  // The add dialog gives focus back to its button once it has closed
+  await expect(page.locator("#add-items")).toBeFocused();
+  await item(page, bread).focus();
+
+  await expandList(bobPage, aisle);
+  await addItemsToList(bobPage, aisle, cheese);
+  await expect(item(page, cheese)).toBeVisible();
+  await expect(handle).toHaveAccessibleDescription(
+    /Move up, Move down and moving it to another list/,
+  );
+  await expect(item(page, bread)).toBeFocused();
+
+  // And when it is the only one left again
+  await item(bobPage, cheese).click();
+  await expect(
+    page.getByRole("button", { name: `Move ${cheese}` }),
+  ).toBeHidden();
+  await expect(item(page, bread)).toBeFocused();
+});
+
+test("An item can be moved to another list and the other device sees it move", async ({
+  page,
+  bobPage,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  const cheese = uniqueName("Cheese");
+  await openBothLists(page, bobPage);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread, cheese);
+  // The add dialog gives focus back to its button once it has closed, which
+  // would close a menu opened before then
+  await expect(page.locator("#add-items")).toBeFocused();
+  await expandList(bobPage, aisle);
+  await expect(item(bobPage, bread)).toBeVisible();
+  const id = await item(page, bread).getAttribute("id");
+
+  await test.step("When Alice moves an item to the main list, Bob sees it there", async () => {
+    await page.getByRole("button", { name: `Move ${bread}` }).click();
+    await page.getByRole("menuitem", { name: "Move to Food shop" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Moved" }),
+    ).toHaveText(`Moved ${bread} to Food shop.`);
+    // Focus goes to the item left behind
+    await expect(item(page, cheese)).toBeFocused();
+    await expect
+      .poll(async () => {
+        const saved = await savedItem(id);
+        return saved !== null && !Object.hasOwn(saved, "listId");
+      }, SYNC)
+      .toBe(true);
+    await expect(listHeading(bobPage, aisle)).toContainText("1 to get");
+    await expect(item(bobPage, bread)).toBeVisible();
+  });
+
+  await test.step("When Bob moves it back, Alice sees it at the bottom of the list", async () => {
+    // From the keyboard, where Enter opens the menu
+    await bobPage.getByRole("button", { name: `Move ${bread}` }).focus();
+    await bobPage.keyboard.press("Enter");
+    const destination = bobPage.getByRole("menuitem", {
+      name: `Move to ${aisle}`,
+      exact: true,
+    });
+    // The menu focuses its first option as it opens, so wait for that first
+    await expect(bobPage.locator('[role="menuitem"]:focus')).toHaveCount(1);
+    await destination.focus();
+    await expect(destination).toBeFocused();
+    await bobPage.keyboard.press("Enter");
+    await expect
+      .poll(() => shownOrder(page, [bread, cheese]))
+      .toEqual([cheese, bread]);
+    await expect(listHeading(page, aisle)).toContainText("2 to get");
+  });
+});
+
+test("The menu stays open when its handle scrolls off the screen", async ({
+  page,
+}) => {
+  const aisle = uniqueName("Aisle");
+  const bread = uniqueName("Bread");
+  // Short enough that the top of the page leaves the new list out of sight
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openList(page);
+  await createList(page, aisle);
+  await addItemsToList(page, aisle, bread);
+  // The add dialog gives focus back to its button once it has closed
+  await expect(page.locator("#add-items")).toBeFocused();
+
+  const handle = page.getByRole("button", { name: `Move ${bread}` });
+  await handle.click();
+  const option = page.getByRole("menuitem", { name: "Move to Food shop" });
+  await expect(option).toBeVisible();
+  // Moving through a long menu with the arrow keys can scroll this far
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect(handle).not.toBeInViewport();
+  // The menu would hide a moment after the scroll, not at once
+  await page.waitForTimeout(500);
+  await expect(option).toBeVisible();
 });

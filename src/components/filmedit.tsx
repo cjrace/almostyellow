@@ -5,7 +5,6 @@ import {
   Button,
   Paper,
   Container,
-  Title,
   Group,
   Modal,
   Text,
@@ -86,8 +85,7 @@ export const FilmListEdit = ({ filmData }: { filmData: Film }) => {
 
   return (
     <Container size="md" my={40}>
-      <Group justify="space-between">
-        <Title>Edit Film</Title>
+      <Group justify="flex-end">
         <Button
           color="red"
           onClick={() => {

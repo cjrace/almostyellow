@@ -91,11 +91,36 @@ service cloud.firestore {
 
     // updatedBy must be whoever makes the change, so nobody can make one in
     // someone else's name
+    // An item with no listId is on the main list. One with a listId is on
+    // that extra list.
     function isShoppingItem() {
-      return hasExactly(["text", "checked", "order", "createdAt", "updatedAt",
-          "updatedBy"])
+      let fields = ["text", "checked", "order", "createdAt", "updatedAt",
+          "updatedBy"];
+      return incoming().keys().hasAll(fields)
+        && incoming().keys().hasOnly(fields.concat(["listId"]))
         && isText(incoming().text, 255)
         && incoming().checked is bool
+        && incoming().order is number
+        && incoming().updatedBy == request.auth.uid
+        && (!("listId" in incoming()) || isText(incoming().listId, 128));
+    }
+
+    // An item can only be added to a list that exists, so one added offline
+    // to a list deleted meanwhile on another device is refused
+    function isInExistingList() {
+      return !("listId" in incoming())
+        || exists(/databases/$(database)/documents/shoppingLists/$(incoming().listId));
+    }
+
+    // Whether an update leaves the item on the same list
+    function keepsItsList() {
+      return incoming().get("listId", null) == resource.data.get("listId", null);
+    }
+
+    function isShoppingList() {
+      return hasExactly(["name", "order", "createdAt", "updatedAt",
+          "updatedBy"])
+        && isText(incoming().name, 50)
         && incoming().order is number
         && incoming().updatedBy == request.auth.uid;
     }
@@ -128,8 +153,21 @@ service cloud.firestore {
     // Private to authorised users
     match /shoppingItems/{id} {
       allow read: if isAuthorized();
-      allow create: if isAuthorized() && isShoppingItem() && hasNewTimestamps();
+      allow create: if isAuthorized() && isShoppingItem() && hasNewTimestamps()
+        && isInExistingList();
+      // An item can stay on its list, or move to the main list or another
+      // list that exists
       allow update: if isAuthorized() && isShoppingItem()
+        && hasUpdatedTimestamps() && (keepsItsList() || isInExistingList());
+      allow delete: if isAuthorized();
+    }
+
+    // The extra lists shown below the main shopping list. Deleting one also
+    // deletes its items, in the same batch, from the browser.
+    match /shoppingLists/{id} {
+      allow read: if isAuthorized();
+      allow create: if isAuthorized() && isShoppingList() && hasNewTimestamps();
+      allow update: if isAuthorized() && isShoppingList()
         && hasUpdatedTimestamps();
       allow delete: if isAuthorized();
     }

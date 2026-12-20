@@ -9,16 +9,25 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   type DocumentData,
 } from "firebase/firestore";
 import { assertEmulatorEnvironment } from "./guard";
-import { cocktails, films, shoppingItems, users, whiskies } from "./fixtures";
+import {
+  cocktails,
+  films,
+  shoppingItems,
+  shoppingLists,
+  users,
+  whiskies,
+} from "./fixtures";
 import { resetAndSeed } from "./seed";
 
 let testEnv: RulesTestEnvironment;
@@ -44,9 +53,15 @@ const signedInAs = (uid: string) =>
   testEnv.authenticatedContext(uid).firestore();
 
 const PUBLIC_COLLECTIONS = ["whiskies", "films", "cocktails"];
-const TIMESTAMPED_COLLECTIONS = ["whiskies", "shoppingItems"];
+const TIMESTAMPED_COLLECTIONS = ["whiskies", "shoppingItems", "shoppingLists"];
 const whiskyId = whiskies[0].id;
 const itemId = shoppingItems[0].id;
+const listId = shoppingLists[0].id;
+// The shopping list's collections, each with a record in the fixtures
+const SHOPPING_COLLECTIONS: [string, string][] = [
+  ["shoppingItems", itemId],
+  ["shoppingLists", listId],
+];
 
 function withoutId(record: { id: string }): DocumentData {
   const data: DocumentData = { ...record };
@@ -69,6 +84,11 @@ const valid: Record<string, () => DocumentData> = {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }),
+  shoppingLists: () => ({
+    ...withoutId(shoppingLists[0]),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }),
 };
 
 // A small edit to an existing record that the rules accept
@@ -78,6 +98,11 @@ const validChange: Record<string, () => DocumentData> = {
   cocktails: () => ({ rating: 3 }),
   shoppingItems: () => ({
     checked: true,
+    updatedAt: serverTimestamp(),
+    updatedBy: users.alice.uid,
+  }),
+  shoppingLists: () => ({
+    name: "DIY",
     updatedAt: serverTimestamp(),
     updatedBy: users.alice.uid,
   }),
@@ -95,20 +120,16 @@ describe("anonymous visitors", () => {
     await assertFails(deleteDoc(doc(db, name, whiskyId)));
   });
 
-  test("cannot read the shopping list", async () => {
-    await assertFails(getDocs(collection(anonymous(), "shoppingItems")));
-    await assertFails(getDoc(doc(anonymous(), "shoppingItems", itemId)));
+  test.each(SHOPPING_COLLECTIONS)("cannot read %s", async (name, id) => {
+    await assertFails(getDocs(collection(anonymous(), name)));
+    await assertFails(getDoc(doc(anonymous(), name, id)));
   });
 
-  test("cannot change the shopping list", async () => {
+  test.each(SHOPPING_COLLECTIONS)("cannot change %s", async (name, id) => {
     const db = anonymous();
-    await assertFails(
-      setDoc(doc(db, "shoppingItems", "new"), valid.shoppingItems()),
-    );
-    await assertFails(
-      updateDoc(doc(db, "shoppingItems", itemId), validChange.shoppingItems()),
-    );
-    await assertFails(deleteDoc(doc(db, "shoppingItems", itemId)));
+    await assertFails(setDoc(doc(db, name, "new"), valid[name]()));
+    await assertFails(updateDoc(doc(db, name, id), validChange[name]()));
+    await assertFails(deleteDoc(doc(db, name, id)));
   });
 
   test("cannot read or change the allowlist", async () => {
@@ -138,23 +159,23 @@ describe.each([
     await assertSucceeds(deleteDoc(doc(db, name, "added")));
   });
 
-  test("can read and change the shopping list", async () => {
-    const db = signedInAs(uid);
-    await assertSucceeds(getDocs(collection(db, "shoppingItems")));
-    await assertSucceeds(
-      setDoc(doc(db, "shoppingItems", "added"), {
-        ...valid.shoppingItems(),
-        updatedBy: uid,
-      }),
-    );
-    await assertSucceeds(
-      updateDoc(doc(db, "shoppingItems", itemId), {
-        ...validChange.shoppingItems(),
-        updatedBy: uid,
-      }),
-    );
-    await assertSucceeds(deleteDoc(doc(db, "shoppingItems", itemId)));
-  });
+  test.each(SHOPPING_COLLECTIONS)(
+    "can read and change %s",
+    async (name, id) => {
+      const db = signedInAs(uid);
+      await assertSucceeds(getDocs(collection(db, name)));
+      await assertSucceeds(
+        setDoc(doc(db, name, "added"), { ...valid[name](), updatedBy: uid }),
+      );
+      await assertSucceeds(
+        updateDoc(doc(db, name, id), {
+          ...validChange[name](),
+          updatedBy: uid,
+        }),
+      );
+      await assertSucceeds(deleteDoc(doc(db, name, id)));
+    },
+  );
 
   test("cannot read or change the allowlist", async () => {
     const db = signedInAs(uid);
@@ -168,17 +189,88 @@ describe.each([
   });
 });
 
-test("a shopping list change cannot be made in someone else's name", async () => {
-  const db = signedInAs(users.bob.uid);
-  await assertFails(
-    updateDoc(doc(db, "shoppingItems", itemId), validChange.shoppingItems()),
-  );
-  await assertSucceeds(
-    updateDoc(doc(db, "shoppingItems", itemId), {
-      ...validChange.shoppingItems(),
-      updatedBy: users.bob.uid,
-    }),
-  );
+test.each(SHOPPING_COLLECTIONS)(
+  "a change to %s cannot be made in someone else's name",
+  async (name, id) => {
+    const db = signedInAs(users.bob.uid);
+    await assertFails(updateDoc(doc(db, name, id), validChange[name]()));
+    await assertSucceeds(
+      updateDoc(doc(db, name, id), {
+        ...validChange[name](),
+        updatedBy: users.bob.uid,
+      }),
+    );
+  },
+);
+
+describe("items on extra lists", () => {
+  const db = () => signedInAs(users.alice.uid);
+  const onList = (id: string) => ({ ...valid.shoppingItems(), listId: id });
+  const listItemId = shoppingItems[2].id;
+
+  test("can be added to a list that exists", async () => {
+    await assertSucceeds(
+      setDoc(doc(db(), "shoppingItems", "new"), onList(listId)),
+    );
+  });
+
+  test("cannot be added to a list that does not exist", async () => {
+    await assertFails(
+      setDoc(doc(db(), "shoppingItems", "new"), onList("deleted-list")),
+    );
+  });
+
+  test("cannot have a list ID that is not text", async () => {
+    await assertFails(
+      setDoc(doc(db(), "shoppingItems", "new"), {
+        ...valid.shoppingItems(),
+        listId: 1,
+      }),
+    );
+  });
+
+  test("can be ticked without changing list", async () => {
+    await assertSucceeds(
+      updateDoc(
+        doc(db(), "shoppingItems", listItemId),
+        validChange.shoppingItems(),
+      ),
+    );
+  });
+
+  test("can move to another list that exists, or the main list", async () => {
+    await assertSucceeds(
+      updateDoc(doc(db(), "shoppingItems", itemId), {
+        ...validChange.shoppingItems(),
+        listId,
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(db(), "shoppingItems", listItemId), {
+        ...validChange.shoppingItems(),
+        listId: deleteField(),
+      }),
+    );
+  });
+
+  test("cannot move to a list that does not exist", async () => {
+    for (const id of [itemId, listItemId]) {
+      await assertFails(
+        updateDoc(doc(db(), "shoppingItems", id), {
+          ...validChange.shoppingItems(),
+          listId: "deleted-list",
+        }),
+      );
+    }
+  });
+
+  test("are deleted with their list in one batch", async () => {
+    const alice = db();
+    const batch = writeBatch(alice);
+    batch.delete(doc(alice, "shoppingLists", listId));
+    batch.delete(doc(alice, "shoppingItems", listItemId));
+    await assertSucceeds(batch.commit());
+  });
 });
 
 describe("a signed-in user who is not on the allowlist", () => {
@@ -190,11 +282,9 @@ describe("a signed-in user who is not on the allowlist", () => {
     await assertFails(deleteDoc(doc(mallory(), name, whiskyId)));
   });
 
-  test("cannot read or change the shopping list", async () => {
-    await assertFails(getDocs(collection(mallory(), "shoppingItems")));
-    await assertFails(
-      setDoc(doc(mallory(), "shoppingItems", "new"), valid.shoppingItems()),
-    );
+  test.each(SHOPPING_COLLECTIONS)("cannot read or change %s", async (name) => {
+    await assertFails(getDocs(collection(mallory(), name)));
+    await assertFails(setDoc(doc(mallory(), name, "new"), valid[name]()));
   });
 
   test("cannot add themselves to the allowlist", async () => {
@@ -251,6 +341,12 @@ const invalidRecords: [string, string, DocumentData][] = [
   ["shoppingItems", "a timestamp from the browser", { updatedAt: new Date() }],
   ["shoppingItems", "no updatedBy", { updatedBy: undefined }],
   ["shoppingItems", "someone else as updatedBy", { updatedBy: users.bob.uid }],
+  ["shoppingLists", "an empty name", { name: "" }],
+  ["shoppingLists", "a name that is too long", { name: "x".repeat(51) }],
+  ["shoppingLists", "an order as text", { order: "1" }],
+  ["shoppingLists", "an extra field", { colour: "red" }],
+  ["shoppingLists", "a timestamp from the browser", { createdAt: new Date() }],
+  ["shoppingLists", "someone else as updatedBy", { updatedBy: users.bob.uid }],
 ];
 
 function brokenRecord(collectionName: string, change: DocumentData) {
@@ -309,10 +405,21 @@ describe("timestamps", () => {
   test.each(TIMESTAMPED_COLLECTIONS)(
     "%s createdAt cannot be changed",
     async (name) => {
+      // Created long ago. A record created just before could share the
+      // update's timestamp on a coarse clock, so createdAt would not change.
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), name, "existing"), {
+          ...valid[name](),
+          createdAt: longAgo,
+          updatedAt: longAgo,
+        });
+      });
       const ref = doc(db(), name, "existing");
-      await assertSucceeds(setDoc(ref, valid[name]()));
       await assertFails(
-        updateDoc(ref, { createdAt: longAgo, updatedAt: serverTimestamp() }),
+        updateDoc(ref, {
+          createdAt: new Date("2001-01-01T00:00:00Z"),
+          updatedAt: serverTimestamp(),
+        }),
       );
       await assertFails(
         updateDoc(ref, {

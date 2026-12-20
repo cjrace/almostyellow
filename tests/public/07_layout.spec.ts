@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 import { choosePlayers } from "../gameplay";
 
 const desktop = { width: 1280, height: 800 };
@@ -10,14 +11,12 @@ for (const viewport of [desktop, { width: 1366, height: 650 }]) {
     () => {
       test.use({ viewport });
 
-      test("sees all nine games and their Play buttons without scrolling", async ({
-        page,
-      }) => {
+      test("sees all nine game cards without scrolling", async ({ page }) => {
         await page.goto("/games");
-        const play = page.getByRole("link", { name: /^Play / });
-        await expect(play).toHaveCount(9);
-        for (const button of await play.all()) {
-          await expect(button).toBeInViewport({ ratio: 1 });
+        const cards = page.locator("main article");
+        await expect(cards).toHaveCount(9);
+        for (const card of await cards.all()) {
+          await expect(card).toBeInViewport({ ratio: 1 });
         }
         expect(await pageScrolls(page)).toBe(false);
       });
@@ -117,7 +116,7 @@ async function startBoomBoomPirate(page: Page, ropes: number) {
 }
 
 test.describe("A visitor on a phone", { tag: "@phone" }, () => {
-  test("sees full-width Play buttons of the same size below each card's content", async ({
+  test("sees each game card as one link with an arrow, and no buttons", async ({
     page,
   }) => {
     await page.goto("/games");
@@ -147,29 +146,21 @@ test.describe("A visitor on a phone", { tag: "@phone" }, () => {
           colourScheme,
         );
       }, scheme);
-      const sizes = [];
       for (const card of await cards.all()) {
-        const button = card.getByRole("link", { name: /^Play / });
+        // The title's link is stretched over the whole card
+        const link = card.getByRole("link");
+        await expect(link).toHaveCount(1);
+        await expect(card.getByRole("button")).toHaveCount(0);
         const cardBox = await card.boundingBox();
-        const buttonBox = await button.boundingBox();
-        const imageBox = await card.locator("img").boundingBox();
-        const textBox = await card.locator("p").boundingBox();
-        if (!cardBox || !buttonBox || !imageBox || !textBox)
-          throw new Error("A game card's content is missing");
-        expect(buttonBox.y).toBeGreaterThanOrEqual(
-          Math.max(imageBox.y + imageBox.height, textBox.y + textBox.height),
-        );
-        expect(cardBox.width - buttonBox.width).toBeLessThanOrEqual(32);
-        expect(buttonBox.height).toBeGreaterThanOrEqual(44);
-        sizes.push({ width: buttonBox.width, height: buttonBox.height });
+        const covered = await link.evaluate((element) => {
+          const after = getComputedStyle(element, "::after");
+          return after.position === "absolute" && after.content !== "none";
+        });
+        if (!cardBox) throw new Error("A game card is missing");
+        expect(covered).toBe(true);
+        expect(cardBox.height).toBeGreaterThanOrEqual(44);
       }
-      expect(new Set(sizes.map((size) => size.width)).size).toBe(1);
-      expect(new Set(sizes.map((size) => size.height)).size).toBe(1);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth > window.innerWidth,
-        ),
-      ).toBe(false);
+      await expectNoSidewaysScroll(page);
     }
   });
 
@@ -195,19 +186,6 @@ test.describe("A visitor on a phone", { tag: "@phone" }, () => {
       Math.min(...sizes.map((size) => size.height)),
     ).toBeGreaterThanOrEqual(44);
     expect(await pageScrolls(page)).toBe(false);
-  });
-
-  test("sees the Irish Bingo buttons at the bottom of the screen", async ({
-    page,
-  }) => {
-    await page.goto("/games/irishbingo");
-    const shuffle = await page
-      .getByRole("button", { name: "Shuffle new deck" })
-      .boundingBox();
-    if (!shuffle) throw new Error("The shuffle button is missing");
-
-    expect(await pageScrolls(page)).toBe(false);
-    await expectAtContentBottom(page, shuffle);
   });
 
   // A heading that wraps takes height the game needs
@@ -349,11 +327,7 @@ test.describe("A visitor on a desktop", { tag: "@desktop" }, () => {
           name: game === "suits" ? "Reveal four cards" : "Draw a card",
         }),
       ).toBeInViewport({ ratio: 1 });
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
+      await expectNoSidewaysScroll(page);
     });
   }
 

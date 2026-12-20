@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 
 const example = "My mother-in-law 👩‍💻";
 const whole = (page: Page) =>
@@ -70,9 +71,11 @@ test.describe("A visitor on the word counter", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Tools", exact: true }).click();
+    await page.getByRole("link", { name: /^Tools/ }).click();
     await expect(page).toHaveURL("/tools");
-    await page.getByRole("link", { name: "Open word counter" }).click();
+    await page
+      .getByRole("link", { name: "Word and character counter" })
+      .click();
     await expect(page).toHaveURL("/tools/word-counter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Word and character counter",
@@ -296,8 +299,10 @@ test.describe("A visitor on the word counter", () => {
       await route.fulfill({ contentType: "application/javascript", body: "" });
     });
     await page.goto("/");
-    await page.getByRole("link", { name: "Tools", exact: true }).click();
-    await page.getByRole("link", { name: "Open word counter" }).click();
+    await page.getByRole("link", { name: /^Tools/ }).click();
+    await page
+      .getByRole("link", { name: "Word and character counter" })
+      .click();
     await expect(page).toHaveURL("/tools/word-counter");
     await page.getByLabel("Your text").fill("private-counter-tracker-52a90");
     const checkCallbacks = () =>
@@ -369,11 +374,7 @@ test.describe("A visitor on the word counter", () => {
       throw new Error("The editor or counts are missing.");
     if (isMobile) expect(results.y).toBeGreaterThan(editor.y + editor.height);
     else expect(results.x).toBeGreaterThan(editor.x + editor.width);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysScroll(page);
     await page.getByRole("button", { name: "About counting methods" }).click();
     const dialog = await page.getByRole("dialog").boundingBox();
     const viewport = page.viewportSize();

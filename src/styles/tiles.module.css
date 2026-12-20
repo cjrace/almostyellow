@@ -1,0 +1,181 @@
+/* The tiles on the homepage and the admin page. Two columns on a phone, four
+   from the small breakpoint up. Tiles are placed to leave no gaps in either
+   layout, so check both when changing a size. */
+/* Wraps the header and main, so the tiles can fill the height left. Takes off
+   the .site-frame padding set in global.css, which sets the variables */
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(
+    var(--app-height, 100dvh) - var(--site-frame-padding) -
+      var(--site-frame-bottom)
+  );
+}
+
+.screen > main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--mantine-spacing-lg);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  grid-auto-rows: minmax(8rem, auto);
+  gap: var(--mantine-spacing-md);
+
+  @mixin larger-than $mantine-breakpoint-sm {
+    flex: 1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(8rem, 1fr);
+  }
+}
+
+.tile {
+  --tile-base: var(--mantine-color-orange-5);
+  --tile-deep: var(--mantine-color-orange-9);
+  --tile-accent: var(--tile-base);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-lg);
+  border: 1.5px solid
+    color-mix(
+      in srgb,
+      var(--tile-accent) 55%,
+      var(--mantine-color-default-border)
+    );
+  background:
+    radial-gradient(
+      circle at 20% 0%,
+      color-mix(in srgb, var(--tile-accent) 30%, transparent),
+      transparent 65%
+    ),
+    var(--mantine-color-default);
+  color: var(--mantine-color-text);
+  text-align: center;
+  text-decoration: none;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+
+  @mixin light {
+    --tile-accent: var(--tile-deep);
+  }
+}
+
+button.tile {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A tile of its own under the grid, at the foot of the screen however much
+   space that leaves above it */
+.foot {
+  display: grid;
+  grid-auto-rows: minmax(8rem, auto);
+  margin-top: auto;
+}
+
+.tile:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tile-accent) 40%, transparent);
+}
+
+.tile:focus-visible {
+  outline: 3px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
+  }
+
+  .tile:hover {
+    transform: none;
+  }
+}
+
+.icon {
+  display: flex;
+  color: var(--tile-accent);
+}
+
+.icon svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 700;
+  font-size: var(--mantine-font-size-lg);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+  overflow-wrap: anywhere;
+}
+
+/* A phone has room for two columns: the big tile spans both, and a wide tile
+   lies along a row */
+.big {
+  grid-column: span 2;
+
+  @mixin larger-than $mantine-breakpoint-sm {
+    grid-row: span 2;
+  }
+}
+
+.big .icon svg {
+  width: 4rem;
+  height: 4rem;
+}
+
+.tall {
+  grid-row: span 2;
+}
+
+.wide {
+  grid-column: span 2;
+  flex-direction: row;
+  text-align: left;
+}
+
+/* Icons and text grow with the screen, as the tiles do */
+@mixin larger-than $mantine-breakpoint-sm {
+  .tile .icon svg {
+    width: clamp(2.5rem, 7vmin, 5rem);
+    height: clamp(2.5rem, 7vmin, 5rem);
+  }
+
+  .tile.big .icon svg {
+    width: clamp(4rem, 14vmin, 9rem);
+    height: clamp(4rem, 14vmin, 9rem);
+  }
+
+  .tile .title {
+    font-size: clamp(var(--mantine-font-size-lg), 2.6vmin, 1.75rem);
+  }
+
+  .tile .description {
+    font-size: clamp(var(--mantine-font-size-sm), 1.8vmin, 1.25rem);
+  }
+}

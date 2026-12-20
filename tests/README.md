@@ -14,7 +14,7 @@
 
 `pnpm test-only` runs the same checks without reformatting files or rebuilding the app, which is quicker when nothing outside the tests has changed.
 
-The sitemap and SEO checks share `src/discover-routes.ts`. It discovers App Router pages from source, so their route lists stay current. Accessibility tests deliberately select representative page layouts and interactive states in Desktop Chrome, in both colour schemes. Unit tests cover route groups, Windows paths, private folders, duplicates and unsupported public dynamic or parallel routes. The sitemap is generated at build time and omits modification dates unless real content dates are available.
+The sitemap, SEO and accessibility checks share `src/discover-routes.ts`. It discovers App Router pages from source, so their route lists stay current. Accessibility tests scan every public page as it loads, plus selected interactive states, in Desktop Chrome in both colour schemes. Unit tests cover route groups, Windows paths, private folders, duplicates and unsupported public dynamic or parallel routes. The sitemap is generated at build time and omits modification dates unless real content dates are available.
 
 Filled controls retain their original colours and white text/icons by design. `contrast-exceptions.ts` lists the exact accepted colour pairs; `axe.ts` limits these exceptions to filled buttons, action icons, badges and selected choices. Accepted findings appear as `approved-contrast-exception` annotations in the HTML report. Ordinary text, unapproved colour pairs and other accessibility rules still fail. A browser regression test verifies those boundaries. These accepted contrast gaps mean passing the scans does not establish WCAG AA conformance.
 
@@ -34,7 +34,7 @@ For a manual preview, `pnpm serve:test` uses the existing end-to-end runner to b
 
 ## Reading the output
 
-Each stage starts with a heading such as `=== [3/5] Unit tests with Vitest ===`. Passing tests print a dot each; anything that fails prints its details. The end-to-end stage finishes with a count of passed, failed, skipped and flaky tests (flaky means it passed only after a retry), listing any that need a look by name. Each test is retried up to three times, and the end-to-end tests stop early once 10 tests have failed every retry, since that usually means the server or emulators have broken rather than the tests. Flaky tests don't count towards the 10. To change the limit, pass `--max-failures=N` to `pnpm test:e2e`. The last line always says how the whole run went:
+Each stage starts with a heading such as `=== [3/5] Unit tests with Vitest ===`. Passing tests print a dot each; anything that fails prints its details. The end-to-end stage finishes with a count of passed, failed, skipped and flaky tests (flaky means it passed only after a retry), listing any that need a look by name. Playwright runs each test once locally. CI retries a failed test once and records a trace on that retry. The run stops after 10 failures because that usually means the server or emulators have stopped working. Flaky tests don't count towards the 10. To change the limit, pass `--max-failures=N` to `pnpm test:e2e`. The last line always says how the whole run went:
 
 ```
 === [Overall] All checks passed in 5m 27s ===
@@ -45,17 +45,21 @@ To see screenshots, traces and each step of an end-to-end test, open the report 
 
 ## What's in this folder
 
-| Path                | What it holds                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `unit/`             | Unit tests. Firestore and sign-in are replaced with stand-ins, so these need nothing else running.                          |
-| `firebase/`         | Firebase emulator tests, plus the made-up records (`fixtures.ts`, `cocktails.ts`) and the code that loads them (`seed.ts`). |
-| `public/`           | End-to-end tests of pages anyone can use without Firebase, such as the games and the decision maker.                        |
-| `public-firestore/` | End-to-end tests of public pages that read from Firebase: the whisky journal, film list, world map and cocktails.           |
-| `admin/`            | End-to-end tests of the signed-in admin area, including sign-in itself.                                                     |
-| `reporters/`        | The summary printed at the end of the end-to-end stage.                                                                     |
-| `global-setup.ts`   | Loads the made-up users and records into the emulators before the end-to-end tests start.                                   |
-| `test-env.ts`       | Points every test at the emulators.                                                                                         |
-| `playwright.ts`     | Playwright for the end-to-end tests, with pages that wait for the site to be ready before a test types into them.           |
+| Path                                       | What it holds                                                                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unit/`                                    | Unit tests. Firestore and sign-in are replaced with stand-ins, so these need nothing else running.                                                                    |
+| `firebase/`                                | Firebase emulator tests, plus the made-up records (`fixtures.ts`, `cocktails.ts`) and the code that loads them (`seed.ts`).                                           |
+| `public/`                                  | End-to-end tests of pages anyone can use without Firebase, such as the games and the decision maker.                                                                  |
+| `public-firestore/`                        | End-to-end tests of public pages that read from Firebase: the whisky journal, film list, world map and cocktails.                                                     |
+| `admin/`                                   | End-to-end tests of the signed-in admin area, including sign-in itself.                                                                                               |
+| `reporters/`                               | The summary printed at the end of the end-to-end stage.                                                                                                               |
+| `global-setup.ts`                          | Loads the made-up users and records into the emulators before the end-to-end tests start.                                                                             |
+| `test-env.ts`                              | Points every test at the emulators.                                                                                                                                   |
+| `playwright.ts`                            | Playwright for the end-to-end tests, with pages that wait for the site to be ready before a test types into them, and a second person's browser (`openSecondDevice`). |
+| `admin/helpers.ts`                         | Signing in (`signIn`), and the login form on its own (`submitLogin`).                                                                                                 |
+| `admin/chopinliszt.ts`, `admin/unoroom.ts` | Steps shared by the shopping list tests and by the online Uno tests.                                                                                                  |
+| `firebase/admin.ts`                        | The emulator database (`database`), for tests that set up or check records directly.                                                                                  |
+| `layout.ts`, `gameplay.ts`, `random.ts`    | Checks that a page or game fits, and repeatable random numbers for games.                                                                                             |
 
 ## Keeping real data safe
 
@@ -79,8 +83,9 @@ Write tests so that someone who has never seen the code can tell what a person c
 
 - **Use comments for why**, not for what the next line does.
 - **Import `test` and `expect` from `../playwright`**, not `@playwright/test`. Its pages wait after `goto` and `reload` until React has taken over the page. Safari is slower to get there, and anything typed before then is wiped. A page you open yourself with `newPage()` needs `waitsForHydration(page)`, and a link to another page should be a Next.js `Link`, so it opens without a full page load. Chopin Liszt's breadcrumbs use native links so its pending-change warning can stop navigation.
-- **Use `@phone` and `@desktop` tags** for layout-specific tests. Mobile Chrome uses Pixel 9 and Mobile Safari uses iPhone 17, with the supplied browser viewports. Desktop Chrome uses 1280×800; short-window game checks use 1366×650. Do not replay phone viewport cases in the desktop project or override phones with extra sizes, apart from `public/10_landscape.spec.ts`, which sets short, wide viewports in every project.
+- **Use `@phone` and `@desktop` tags** for layout-specific tests. Mobile Chrome uses Pixel 9 and Mobile Safari uses iPhone 17, with the supplied browser viewports. Desktop Chrome uses 1280×800; short-window game checks use 1366×650. Do not replay phone viewport cases in the desktop project or override phones with extra sizes, apart from `public/10_landscape.spec.ts`, which sets short, wide viewports in both phone projects, the sideways cow race in `public/11_cowrace.spec.ts`, and the Uno table's window size tests in `admin/09_unotable.spec.ts`, which Mobile Chrome leaves out (`@no-android`).
 - **Landscape phones** are covered by `public/10_landscape.spec.ts`: iPhone 17 (874×402), Pixel 9 (960×448) and a small phone (667×320). The games that fill one screen must fit without scrolling, and public pages must not scroll sideways. The Decision Maker button must be in view, except on the small phone. Axe runs on the game screens at the small size in both colour schemes. The layouts use `@media (orientation: landscape) and (max-height: 500px)`.
+- **Run each test only where it can find something new.** Both Chrome projects use the same engine, so a test that doesn't depend on the size of the screen or on touch can skip Mobile Chrome, and one that doesn't depend on the browser at all runs in desktop Chrome only. `playwright.config.ts` lists these files.
 - **If a test can only run in some browsers**, leave it out of the others with `testIgnore` in `playwright.config.ts` rather than skipping it, so the summary only lists real skips.
 
 Unit and Firebase tests describe the code rather than a person (`describe("signInAction")`), but their names still say what should happen, such as `"rejects an expired session"`.
@@ -109,4 +114,4 @@ Windows WebKit reports stored cookies as `SameSite=None`, including cookies sent
 
 ## CI shards
 
-GitHub Actions runs four browser shards in parallel, with two workers and separate Firebase emulators per shard. Each runner installs dependencies and builds the app. Playwright's blob reports are merged into one HTML report and summary; the overall browser check fails if a shard fails or its report is missing. Locally, `pnpm test` still runs the complete suite and writes the usual HTML report.
+GitHub Actions runs four browser shards in parallel, with two workers and separate Firebase emulators per shard. Each runner installs dependencies and builds the app. `PWTEST_SHARD_WEIGHTS` in `.github/workflows/playwright.yml` sets how many tests each shard gets, in proportion, so that they take about as long as each other. If one shard is regularly much slower than the rest, lower its number and raise a faster one's, using the times in the CI logs. It is an internal Playwright setting, so check it still works when upgrading: each shard's log says how many tests it ran. Playwright's blob reports are merged into one HTML report and summary; the overall browser check fails if a shard fails or its report is missing. Locally, `pnpm test` still runs the complete suite and writes the usual HTML report.

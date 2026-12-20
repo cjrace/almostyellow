@@ -39,7 +39,8 @@ export const whiskies = [
     abv: 45.8,
     rating: 5,
     price: 2,
-    notes: "Peppery and smoky",
+    // Characters the CSV download has to keep intact
+    notes: 'Peppery, "smoky" #1\nAnd salty',
     createdAt: CREATED,
     updatedAt: CREATED,
   },
@@ -141,6 +142,29 @@ export const shoppingItems = [
     text: "Tonic water",
     checked: true,
     order: 2,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    updatedBy: users.alice.uid,
+  },
+  {
+    id: "item-light-bulbs",
+    text: "Light bulbs",
+    checked: false,
+    listId: "list-hardware",
+    order: 3,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    updatedBy: users.alice.uid,
+  },
+];
+
+// Extra lists shown below the main shopping list. Tests that rename or delete
+// a list make their own, as every test shares these.
+export const shoppingLists = [
+  {
+    id: "list-hardware",
+    name: "Hardware",
+    order: 1,
     createdAt: CREATED,
     updatedAt: CREATED,
     updatedBy: users.alice.uid,

@@ -1,6 +1,7 @@
 import { test, expect, Page } from "../playwright";
 import { SuitNames } from "@/components/carddeck";
-import { expectGameFits, expectInstructions } from "../gameplay";
+import { expectGameFits, expectInstructions, scriptRandom } from "../gameplay";
+import { mulberry32 } from "../random";
 
 test.describe("A player on a phone", { tag: "@phone" }, () => {
   async function startGame(page: Page, names: string[], seeded = false) {
@@ -9,26 +10,7 @@ test.describe("A player on a phone", { tag: "@phone" }, () => {
     for (const [index, name] of names.entries()) {
       await page.getByLabel(`Player ${String(index + 1)} name`).fill(name);
     }
-    if (seeded) {
-      await page.evaluate(() => {
-        let seed = 0;
-        window.addEventListener(
-          "click",
-          (event) => {
-            const button =
-              event.target instanceof Element && event.target.closest("button");
-            if (button && button.textContent === "Start game") seed = 74;
-          },
-          { capture: true },
-        );
-        Math.random = () => {
-          seed = (seed + 0x6d2b79f5) | 0;
-          let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      });
-    }
+    if (seeded) await scriptRandom(page, "Start game", mulberry32(74));
     await page.getByRole("button", { name: "Start game" }).click();
   }
 

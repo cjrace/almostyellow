@@ -2,6 +2,7 @@ import { pageMetadata } from "@/metadata";
 import Header from "@/components/header";
 import { Container } from "@mantine/core";
 import WhiskyJournal from "@/components/whiskyjournal";
+import WhiskyJournalTitle from "@/components/whiskyjournaltitle";
 import { connection } from "next/server";
 import { readWhiskyJournal } from "@/services/whiskyjournal";
 
@@ -22,7 +23,7 @@ export default async function WhiskyJournalPage() {
 
   return (
     <>
-      <Header crumbs={crumbitems} />
+      <Header crumbs={crumbitems} title={<WhiskyJournalTitle />} />
 
       <main id="main-content">
         <Container size="lg">

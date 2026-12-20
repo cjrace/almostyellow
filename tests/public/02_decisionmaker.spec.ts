@@ -1,15 +1,11 @@
 import { test, expect } from "../playwright";
 
 test.describe("A visitor on the decision maker", () => {
-  test("sees no decision before asking for one", async ({ page }) => {
-    await page.goto("/decisionmaker");
-
-    // Check the decision div hasn't appeared yet
-    await expect(page.getByTestId("choice_made")).toHaveCount(0);
-  });
-
   test("is asked for at least two options first", async ({ page }) => {
     await page.goto("/decisionmaker");
+
+    // No decision before asking for one
+    await expect(page.getByTestId("choice_made")).toHaveCount(0);
 
     // Prematurely press the button
     await page.getByRole("button", { name: "Make a decision" }).click();

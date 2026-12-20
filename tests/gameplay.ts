@@ -73,3 +73,33 @@ export async function choosePlayers(page: Page, players: number) {
     .getByText(players.toString(), { exact: true })
     .click();
 }
+
+// Makes Math.random repeatable from each press of the named button, so the game
+// it starts is always the same: the first numbers given, then the generator's
+export async function scriptRandom(
+  page: Page,
+  button: string,
+  random: () => number,
+  first: number[] = [],
+) {
+  // More than any game uses
+  const numbers = [...first, ...Array.from({ length: 5000 }, random)];
+  await page.evaluate(
+    ({ button, numbers }) => {
+      window.addEventListener(
+        "click",
+        (event) => {
+          if (
+            !(event.target instanceof Element) ||
+            event.target.closest("button")?.textContent !== button
+          )
+            return;
+          let next = 0;
+          Math.random = () => numbers[next++ % numbers.length];
+        },
+        { capture: true },
+      );
+    },
+    { button, numbers },
+  );
+}
