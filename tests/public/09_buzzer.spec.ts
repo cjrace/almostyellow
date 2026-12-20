@@ -234,6 +234,11 @@ test.describe("Quiz host and guests", () => {
       const heading = page.getByRole("heading", { name: /^Room / });
       await expect(heading).toBeVisible();
       const code = (await heading.innerText()).slice(5);
+      // The heading shows before the host has signed in to watch the room. The
+      // player count only shows once they have, so that sign-in is not counted
+      await expect(
+        page.getByRole("button", { name: "Players (0/20)" }),
+      ).toBeVisible();
       // Joining as a player must not sign the host in again, as buzzes are
       // dropped while the room reconnects
       let hostActions = 0;
