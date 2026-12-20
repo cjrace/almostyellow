@@ -108,4 +108,12 @@ describe("The daily backup", () => {
     await clearFirestore();
     await expect(backUp()).rejects.toThrow(/whisky journal came back empty/);
   });
+
+  test("refuses to save without the Uno scoreboard and games", async () => {
+    await expect(backUp()).rejects.toThrow(/Uno scoreboard is missing/);
+
+    const gameId = await playUno();
+    await adminDb().doc(`unoGames/${gameId}`).delete();
+    await expect(backUp()).rejects.toThrow(/Uno history came back empty/);
+  });
 });

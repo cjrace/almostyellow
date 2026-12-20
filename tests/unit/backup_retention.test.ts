@@ -4,6 +4,7 @@ import {
   KEEP_MONTHLY,
   filesToPrune,
   fromRest,
+  missingRecords,
   snapshotPaths,
 } from "../../scripts/backup/snapshot.mts";
 
@@ -88,5 +89,23 @@ describe("Converting Firestore's REST values", () => {
     expect(() => fromRest({ geoPointValue: {} } as never)).toThrow(
       /Unsupported Firestore value: geoPointValue/,
     );
+  });
+});
+
+describe("Backup safety checks", () => {
+  const full = {
+    whiskies: { w: {} },
+    uno: { scoreboard: {} },
+    unoGames: { g: {} },
+  };
+
+  test("pass when the whiskies, scoreboard and games are all there", () => {
+    expect(missingRecords(full)).toBeUndefined();
+  });
+
+  test("name what is missing", () => {
+    expect(missingRecords({ ...full, whiskies: {} })).toMatch(/whisky/);
+    expect(missingRecords({ ...full, uno: {} })).toMatch(/scoreboard/);
+    expect(missingRecords({ ...full, unoGames: {} })).toMatch(/Uno history/);
   });
 });

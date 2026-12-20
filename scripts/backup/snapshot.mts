@@ -110,12 +110,19 @@ export async function exportSnapshot(
   for (const name of COLLECTIONS) {
     collections[name] = await readCollection(baseUrl, projectId, name, apiKey);
   }
-  if (Object.keys(collections.whiskies).length === 0) {
-    throw new Error(
-      "The whisky journal came back empty, so nothing was saved.",
-    );
-  }
+  const problem = missingRecords(collections);
+  if (problem) throw new Error(`${problem}, so nothing was saved.`);
   return { projectId, collections };
+}
+
+// The live site always has these, so their absence means a wipe or a rules
+// mistake rather than real data
+export function missingRecords(collections: Snapshot["collections"]) {
+  const count = (name: string) => Object.keys(collections[name] ?? {}).length;
+  if (count("whiskies") === 0) return "The whisky journal came back empty";
+  if (!collections.uno?.scoreboard) return "The Uno scoreboard is missing";
+  if (count("unoGames") === 0) return "The Uno history came back empty";
+  return undefined;
 }
 
 export const KEEP_DAILY = 30;

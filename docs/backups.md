@@ -30,7 +30,7 @@ The backups repo holds `daily/YYYY-MM-DD.json` for the last 30 days and `monthly
 - The workflow reads through Firestore's REST API without signing in, so the Security Rules limit it to what an anonymous browser can read. It holds no Firebase credential, and a leak would expose nothing that isn't already public.
 - The script uses only Node's built-in `fetch`, so the workflow installs no packages.
 - The only secret is `BACKUP_DEPLOY_KEY`, a deploy key that can push to the backups repo and nothing else. The workflow's own token can only read `almostyellow`, and it only runs on its schedule or by hand, never for pull requests.
-- If the workflow fails (Firestore refuses a read, or the whisky journal comes back empty), nothing is pushed and GitHub emails the repo owner.
+- If the workflow fails (Firestore refuses a read, or the whisky journal, Uno scoreboard or Uno history comes back empty), nothing is pushed and GitHub emails the repo owner.
 
 ## One-off set-up
 
