@@ -51,11 +51,11 @@ The repo is public. Everything in it can already be read on the site, but a reco
 3. Make a key pair with `ssh-keygen -t ed25519 -N "" -f almostyellow-backups`.
    - Add `almostyellow-backups.pub` to the backups repo as a deploy key, with **Allow write access** ticked.
    - Add the private key, `almostyellow-backups`, to this repo as the Actions secret `BACKUP_DEPLOY_KEY`, then delete both files.
-4. Add the Firebase project ID to this repo as the Actions variable `FIREBASE_PROJECT_ID`. It isn't secret.
+4. Add the Firebase project ID to this repo as `FIREBASE_PROJECT_ID`, either as an Actions variable or a secret. It isn't secret, as the site sends it to browsers, but the workflow reads either; a variable shows its value in the run log, which makes a typo easier to spot.
 5. Deploy the Security Rules with `firebase deploy --only firestore:rules`, so the Uno scoreboard and games can be read.
 6. Once the workflow is on `main`, run it by hand from the Actions tab and check the backups repo.
 
-If Firestore refuses requests without an API key, add the site's public `FIREBASE_API_KEY` as an Actions variable of the same name. It is already sent to every browser that opens a signed-in page.
+If Firestore refuses requests without an API key, add the site's public `FIREBASE_API_KEY` as an Actions variable or secret of the same name. It is already sent to every browser that opens the buzzer, online Uno or the admin login page.
 
 ## Restoring
 
