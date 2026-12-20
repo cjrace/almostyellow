@@ -57,7 +57,7 @@ import {
   type UnoHand,
   type UnoRoom,
 } from "@/unogame/room";
-import playConfetti from "@/components/playconfetti";
+import playConfetti, { throwConfetti } from "@/components/playconfetti";
 import { sendingState, type Sent } from "@/unogame/sending";
 import useWakeLock from "@/components/usewakelock";
 import ViewportHeight from "@/components/viewportheight";
@@ -804,7 +804,7 @@ export default function Uno({
                       {/* The header's buttons, for a phone held sideways */}
                       <Menu.Item
                         leftSection={<IconConfetti size={ICON} />}
-                        onClick={playConfetti}
+                        onClick={throwConfetti}
                       >
                         Unleash confetti
                       </Menu.Item>

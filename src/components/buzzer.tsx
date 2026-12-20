@@ -40,6 +40,7 @@ import {
 } from "@/buzzer/client";
 import { leaderboard, ordinal, type Buzz, type RoomView } from "@/buzzer/model";
 import { vibrate } from "@/haptics";
+import { trackEvent } from "@/components/analytics";
 import { playerSignInError } from "@/buzzer/errors";
 import styles from "@/styles/buzzer.module.css";
 
@@ -446,6 +447,7 @@ export default function Buzzer({
                   void run(async () => {
                     createIdRef.current ??= crypto.randomUUID();
                     const created = await createBuzzer(createIdRef.current);
+                    trackEvent("game-start:buzzer");
                     remember(created, "", true);
                   })
                 }

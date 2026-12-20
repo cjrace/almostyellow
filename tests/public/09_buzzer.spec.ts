@@ -1,6 +1,7 @@
 import {
   test,
   expect,
+  goatcounterEvents,
   stubGoatCounter,
   waitsForHydration,
   type Locator,
@@ -124,6 +125,8 @@ test.describe("Quiz host and guests", () => {
       await expect(
         page.getByRole("button", { name: "Reset", exact: true }),
       ).toBeEnabled();
+      // Making the room counts once, and resetting it sends nothing more
+      expect(await goatcounterEvents(page)).toEqual(["game-start:buzzer"]);
       if (testInfo.project.name === "Google Chrome")
         await expectNoUnexpectedAxeViolations(page);
     });
@@ -416,6 +419,8 @@ test.describe("Quiz host and guests", () => {
           path: testInfo.outputPath("buzzer-player.png"),
           fullPage: true,
         });
+        // Joining and buzzing send nothing
+        expect(await goatcounterEvents(guest)).toEqual([]);
         await test.step("Then refreshing restores the confirmed result", async () => {
           await guest.reload();
           await expect(
