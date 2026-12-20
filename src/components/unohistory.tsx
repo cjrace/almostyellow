@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Group,
@@ -52,6 +54,14 @@ export default function UnoHistory() {
   const [dateFilter, setDateFilter] = useState("");
   const entryIdRef = useRef<string | null>(null);
   const summary = uno.state ? statistics(uno.state) : null;
+  // The game being scored already counts towards the lifetime totals, so it
+  // is shown above the completed games once it has a round
+  const inProgress = uno.state?.games.find(
+    (g) =>
+      g.id === uno.state?.board.activeGameId &&
+      g.status === "active" &&
+      g.cam + g.laura > 0,
+  );
   const games =
     summary?.games
       .filter(
@@ -278,6 +288,47 @@ export default function UnoHistory() {
             />
           </div>
           <div className={styles.history}>
+            {inProgress && (
+              <Paper
+                component="section"
+                aria-label="Game in progress"
+                withBorder
+                p="sm"
+                className={styles.entry}
+              >
+                <div className={styles.entryHead}>
+                  <Text fw={700}>
+                    <span className={styles.nowrap}>
+                      Started {gameDate(inProgress)}
+                    </span>
+                  </Text>
+                  <Badge c="dimmed" variant="outline" color="gray">
+                    In progress
+                  </Badge>
+                </div>
+                <Text className={styles.entryScore}>
+                  <span className={styles.nowrap}>Cam {inProgress.cam}</span>
+                  {" · "}
+                  <span className={styles.nowrap}>
+                    Laura {inProgress.laura}
+                  </span>
+                </Text>
+                <Text size="sm" c="dimmed">
+                  <span className={styles.nowrap}>
+                    {inProgress.rounds}{" "}
+                    {inProgress.rounds === 1 ? "round" : "rounds"} so far
+                  </span>
+                  {" · "}
+                  <Anchor
+                    component={Link}
+                    href="/games/uno-tracker"
+                    underline="always"
+                  >
+                    Continue on the tracker
+                  </Anchor>
+                </Text>
+              </Paper>
+            )}
             {games.map((g) => (
               <Paper withBorder p="sm" key={g.id} className={styles.entry}>
                 <div className={styles.entryHead}>

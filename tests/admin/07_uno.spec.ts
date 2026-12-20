@@ -405,6 +405,49 @@ test.describe("Uno durable scoring", () => {
     await expect(page.getByTestId("lifetime-cam")).toHaveText("0", SYNC);
   });
 
+  test("the game in progress shows above the history once it has a round", async ({
+    page,
+  }) => {
+    const inProgress = page.getByRole("region", { name: "Game in progress" });
+    await test.step("Given Cam has started a game but not scored it", async () => {
+      await signIn(page);
+      await start(page);
+      await idle(page);
+    });
+    await test.step("Then the history leaves the empty game out", async () => {
+      await openTab(page, "History");
+      await expect(page.getByText("0 games")).toBeVisible(SYNC);
+      await expect(inProgress).toHaveCount(0);
+    });
+    await test.step("When Cam wins a round", async () => {
+      await openTab(page, "Tracker");
+      await page.getByRole("button", { name: "Add a round for Cam" }).click();
+      await idle(page);
+    });
+    await test.step("Then the history shows the game in progress first, outside the count", async () => {
+      await openTab(page, "History");
+      await expect(inProgress).toBeVisible(SYNC);
+      await expect(inProgress.getByText("In progress")).toBeVisible();
+      await expect(inProgress.getByText("Cam 1")).toBeVisible();
+      await expect(inProgress.getByText("Laura 0")).toBeVisible();
+      await expect(inProgress.getByText("1 round so far")).toBeVisible();
+      await expect(
+        inProgress.getByRole("button", { name: /Delete|Edit/ }),
+      ).toHaveCount(0);
+      await expect(page.getByText("0 games")).toBeVisible();
+      await expectNoUnexpectedAxeViolations(page);
+    });
+    await test.step("And its link returns to the tracker", async () => {
+      await inProgress
+        .getByRole("link", { name: "Continue on the tracker" })
+        .click();
+      await expect(page).toHaveURL(TRACKER);
+      await expect(
+        page.getByRole("button", { name: "Finish game", exact: true }),
+      ).toBeVisible();
+    });
+  });
+
   test("going offline and syncing never move the content", async ({
     page,
     context,
