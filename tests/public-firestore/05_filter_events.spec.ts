@@ -46,7 +46,11 @@ test.describe("A visitor to the whisky journal", () => {
     });
 
     await test.step("When they clear them all, choose one again, sort and search, nothing more is sent", async () => {
-      await page.getByRole("button", { name: "Clear All Filters" }).click();
+      // Pressed by keyboard: scrolling down to the button brings in "Back to
+      // top", which can slide over it part way through a click
+      await page
+        .getByRole("button", { name: "Clear All Filters" })
+        .press("Enter");
       await chooseFirst(page, "Distillery");
       await chooseFirst(page, "Sort by");
       await page
