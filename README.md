@@ -119,7 +119,7 @@ Another kind says that a list's tools were used, to answer whether they are wort
 | Films          | `filter:films`, `sort:films`, `search:films`, `download:films`     |
 | Cocktails      | `filter:cocktails`, `search:cocktails`                             |
 
-Two more count a button each time it is used:
+Two more count a button each time it is used, to answer whether people use the decision maker and whether the confetti button is worth keeping:
 
 - `decision:made`, when the decision maker gives its answer. The options and the choice are never sent.
 - `confetti:throw`, when "Unleash confetti" is pressed. Confetti that a game or the decision maker sets off itself is not counted, nor is "Has someone won?" in Irish Bingo.
