@@ -1,13 +1,26 @@
-import { randomUUID } from "node:crypto";
-import {
-  test as base,
-  expect,
-  type Page,
-  waitsForHydration,
-} from "../playwright";
-import { getCredentials, getSecondCredentials } from "./helpers";
+import { expect, type Page } from "../playwright";
+import { database } from "../firebase/admin";
 import { users } from "../firebase/fixtures";
-import { BASE_URL, FIRESTORE_BROWSER_HOST } from "../ports.mts";
+import { FIRESTORE_BROWSER_HOST } from "../ports.mts";
+import { loginUrl, submitLogin } from "./helpers";
+import {
+  addItems,
+  addItemsToList,
+  chooseList,
+  createList,
+  expandList,
+  goOffline,
+  item,
+  listHeading,
+  openBothLists,
+  openList,
+  savedItem,
+  shownOrder,
+  startList,
+  SYNC,
+  uniqueName,
+  test,
+} from "./chopinliszt";
 
 // How the list behaves for the people using it, each tested below:
 //
@@ -31,138 +44,18 @@ import { BASE_URL, FIRESTORE_BROWSER_HOST } from "../ports.mts";
 //   on the main list. Deleting a list asks first, and deletes its items. An
 //   item added offline to a list deleted meanwhile is dropped, and the add
 //   dialog says when its list has been deleted on the other device.
-// - Items still to get can be put in a different order, by dragging them or
-//   from the menu a tap on an item's handle opens, and the other phone sees
-//   the new order.
-// - The same menu moves an item to another list, and the other phone sees it
-//   move.
+// - An item's handle opens a menu that can move it to another list. The other
+//   phone sees it move, and the menu stays open if the handle scrolls out of
+//   view.
 //
-// Alice and Bob each have the list open in their own browser, as on two
-// phones. Every test running at the same time shares the one list, so each
-// test only adds and changes items with names of its own.
-
-const test = base.extend<{ bobPage: Page }>({
-  bobPage: async ({ browser }, use) => {
-    const context = await browser.newContext({
-      baseURL: `${BASE_URL}/`,
-    });
-    await use(waitsForHydration(await context.newPage()));
-    await context.close();
-  },
-});
+// 05_chopinliszt_order.spec.ts covers putting items in a different order.
+// This file runs once per browser engine. The menu scrolling test sets its
+// own viewport.
 
 // Signs in twice per test, which takes longer than the default allows
 test.beforeEach(() => {
   test.slow();
 });
-
-// Firestore retries with a growing delay after losing the connection, so
-// changes made offline can take a while to arrive
-const SYNC = { timeout: 30_000 };
-
-async function openList(
-  page: Page,
-  { email, password }: { email: string; password: string },
-) {
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}/admin/chopinliszt`);
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await Promise.all([
-    page.waitForURL("/admin/chopinliszt", { timeout: 15_000 }),
-    page.getByRole("button", { name: "Log in" }).click(),
-  ]);
-  // Only shown once the list has loaded
-  await expect(
-    page.getByRole("button", { name: "Add new item(s)" }),
-  ).toBeVisible();
-}
-
-async function openBothLists(alice: Page, bob: Page) {
-  await Promise.all([
-    openList(alice, getCredentials()),
-    openList(bob, getSecondCredentials()),
-  ]);
-}
-
-async function addItems(page: Page, ...texts: string[]) {
-  await page.getByRole("button", { name: "Add new item(s)" }).click();
-  await page
-    .getByPlaceholder("Add new items, one per line...")
-    .fill(texts.join("\n"));
-  await page
-    .getByRole("button", { name: "Add item(s) and close modal" })
-    .click();
-  for (const text of texts) await expect(item(page, text)).toBeVisible();
-}
-
-// Waits until everything on the page has been saved, so only changes made
-// from here on are left waiting
-async function goOffline(page: Page) {
-  // The visible warning is delayed by a second, so its absence is not an ACK.
-  await expect(page.locator("#add-items")).not.toHaveAttribute(
-    "data-pending",
-    SYNC,
-  );
-  await page.context().setOffline(true);
-}
-
-// What Firestore has saved for an item, read from the emulator. The page's
-// "Not synced yet" label only shows once a change has been waiting for a
-// second, so its absence does not mean the change has been saved.
-async function savedItem(id: string | null) {
-  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
-  const project = String(process.env.FIREBASE_PROJECT_ID);
-  const response = await fetch(
-    `http://${host}/v1/projects/${project}/databases/(default)/documents/shoppingItems/${String(id)}`,
-    { headers: { Authorization: "Bearer owner" } },
-  );
-  return response.ok
-    ? ((await response.json()) as {
-        fields: {
-          checked: { booleanValue: boolean };
-          order: { integerValue?: string; doubleValue?: number };
-          updatedBy: { stringValue: string };
-        };
-      })
-    : null;
-}
-
-// Sets an item's order straight in the emulator, skipping the rules
-async function setSavedOrder(id: string | null, order: number) {
-  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
-  const project = String(process.env.FIREBASE_PROJECT_ID);
-  const response = await fetch(
-    `http://${host}/v1/projects/${project}/databases/(default)/documents/shoppingItems/${String(id)}?updateMask.fieldPaths=order&currentDocument.exists=true`,
-    {
-      method: "PATCH",
-      headers: {
-        Authorization: "Bearer owner",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ fields: { order: { integerValue: order } } }),
-    },
-  );
-  expect(response.ok).toBe(true);
-}
-
-// The order Firestore has saved for each of the given items
-async function savedOrders(page: Page, texts: string[]) {
-  return Promise.all(
-    texts.map(async (text) => {
-      const saved = await savedItem(await item(page, text).getAttribute("id"));
-      const order = saved?.fields.order;
-      return Number(order?.integerValue ?? order?.doubleValue);
-    }),
-  );
-}
-
-function uniqueName(label: string) {
-  return `${label} ${randomUUID().slice(0, 8)}`;
-}
-
-function item(page: Page, text: string) {
-  return page.getByRole("checkbox", { name: text, exact: true });
-}
 
 test("Changes on one device show on the other without a refresh", async ({
   page,
@@ -186,7 +79,7 @@ for (const shortcut of ["Control+Enter", "Meta+Enter"]) {
     page,
   }) => {
     const flour = uniqueName("Flour");
-    await openList(page, getCredentials());
+    await openList(page);
 
     await page.getByRole("button", { name: "Add new item(s)" }).click();
     await page.getByPlaceholder("Add new items, one per line...").fill(flour);
@@ -259,7 +152,7 @@ test("Changes made offline sync after reconnecting", async ({
 
 test("Leaving with changes not yet saved asks first", async ({ page }) => {
   const rice = uniqueName("Rice");
-  await openList(page, getCredentials());
+  await openList(page);
   await addItems(page, rice);
 
   await goOffline(page);
@@ -350,11 +243,8 @@ async function openWithoutSignal(page: Page) {
     await page.context().setOffline(true);
     await route.abort("internetdisconnected");
   });
-  await page.goto(`/admin/login?callbackUrl=${BASE_URL}/admin/chopinliszt`);
-  const { email, password } = getCredentials();
-  await page.getByPlaceholder("e.g. simply@thebest.co.uk").fill(email);
-  await page.getByPlaceholder("Enter password").fill(password);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.goto(loginUrl("/admin/chopinliszt"));
+  await submitLogin(page);
 }
 
 test("Opening the list without signal says it needs a connection", async ({
@@ -431,8 +321,8 @@ test("When both change the same item, the change saved last wins", async ({
   // Bob's changes have reached Firestore, and Alice's is still waiting
   await expect
     .poll(async () => {
-      const saved = (await savedItem(teaId))?.fields;
-      return [saved?.checked.booleanValue, saved?.updatedBy.stringValue];
+      const saved = await savedItem(teaId);
+      return [saved?.checked, saved?.updatedBy];
     })
     .toEqual([false, users.bob.uid]);
   await expect(page.getByText("Not synced yet")).toHaveCount(1);
@@ -444,80 +334,8 @@ test("When both change the same item, the change saved last wins", async ({
   await expect(page.getByText("Not synced yet")).toHaveCount(0);
 });
 
-// The button that opens and closes an extra list. Its name starts with the
-// list's name and goes on to say how many items are left to get.
-function listHeading(page: Page, name: string) {
-  return page.getByRole("button", { name: new RegExp(`^${name}`) });
-}
-
-async function expandList(page: Page, name: string) {
-  await listHeading(page, name).click();
-  await expect(listHeading(page, name)).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
-}
-
-// The values of one field across a collection, as Firestore has saved them
-async function savedValues(collectionName: string, field: string) {
-  const host = String(process.env.FIRESTORE_EMULATOR_HOST);
-  const project = String(process.env.FIREBASE_PROJECT_ID);
-  const response = await fetch(
-    `http://${host}/v1/projects/${project}/databases/(default)/documents/${collectionName}?pageSize=1000`,
-    { headers: { Authorization: "Bearer owner" } },
-  );
-  const { documents = [] } = (await response.json()) as {
-    documents?: {
-      fields: Record<string, { stringValue?: string } | undefined>;
-    }[];
-  };
-  return documents.map((document) => document.fields[field]?.stringValue);
-}
-
-// Creating a list opens the add dialog with the list chosen. Closing it
-// leaves the list open and empty, with focus on its heading.
-async function startList(page: Page, name: string) {
-  await page.getByRole("button", { name: "New list" }).click();
-  await page.getByRole("textbox", { name: "List name" }).fill(name);
-  await page.getByRole("button", { name: "Create list" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add new items" });
-  await expect(
-    dialog.getByRole("combobox", { name: "List", exact: true }),
-  ).toHaveValue(name);
-  await expect(
-    dialog.getByPlaceholder("Add new items, one per line..."),
-  ).toBeFocused();
-}
-
-async function createList(page: Page, name: string) {
-  await startList(page, name);
-  await page.keyboard.press("Escape");
-  await expect(listHeading(page, name)).toBeFocused();
-  await expect(listHeading(page, name)).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
-}
-
-async function chooseList(page: Page, list: string) {
-  await page.getByRole("combobox", { name: "List", exact: true }).click();
-  await page.getByRole("option", { name: list, exact: true }).click();
-}
-
-async function addItemsToList(page: Page, list: string, ...texts: string[]) {
-  await page.getByRole("button", { name: "Add new item(s)" }).click();
-  await chooseList(page, list);
-  await page
-    .getByPlaceholder("Add new items, one per line...")
-    .fill(texts.join("\n"));
-  await page
-    .getByRole("button", { name: "Add item(s) and close modal" })
-    .click();
-  for (const text of texts) await expect(item(page, text)).toBeVisible();
-}
-
 test("Extra lists start collapsed", async ({ page }) => {
-  await openList(page, getCredentials());
+  await openList(page);
   const hardware = listHeading(page, "Hardware");
   await expect(hardware).toHaveAttribute("aria-expanded", "false");
   await expect(hardware).toContainText("1 to get");
@@ -526,6 +344,12 @@ test("Extra lists start collapsed", async ({ page }) => {
   await hardware.click();
   await expect(item(page, "Light bulbs")).toBeVisible();
 });
+
+// The values of one field across a collection, as Firestore has saved them
+async function savedValues(collectionName: string, field: string) {
+  const { docs } = await database().collection(collectionName).get();
+  return docs.map((document) => document.get(field) as unknown);
+}
 
 test("An extra list can be created, filled, renamed and deleted on one device and the other sees each change", async ({
   page,
@@ -628,7 +452,7 @@ test("An item added offline to a list deleted on another device is dropped", asy
 test("An extra list opened earlier stays open after a reload", async ({
   page,
 }) => {
-  await openList(page, getCredentials());
+  await openList(page);
   await expandList(page, "Hardware");
   await page.reload();
   await expect(listHeading(page, "Hardware")).toHaveAttribute(
@@ -644,7 +468,7 @@ test("A new list can be filled straight away, and ticked items cleared", async (
   const party = uniqueName("Party");
   const balloons = uniqueName("Balloons");
   const candles = uniqueName("Candles");
-  await openList(page, getCredentials());
+  await openList(page);
 
   await test.step("When Alice creates a list, she can fill it straight away", async () => {
     await startList(page, party);
@@ -704,254 +528,6 @@ test("The add dialog says when its list was deleted on another device, and keeps
     .getByRole("button", { name: "Add item(s) and close modal" })
     .click();
   await expect(item(bobPage, lamp)).toBeVisible();
-});
-
-// The given items, in the order the page shows them
-async function shownOrder(page: Page, texts: string[]) {
-  const labels = await page
-    .getByRole("checkbox")
-    .evaluateAll((boxes) =>
-      boxes.map(
-        (box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? "",
-      ),
-    );
-  return labels.filter((label) => texts.includes(label));
-}
-
-// How far below the list's heading each of the given items is, counting where
-// a drag or an animation has moved it to. Measured from the heading, as other
-// tests add and remove items and lists above it at the same time.
-async function itemTops(page: Page, list: string, texts: string[]) {
-  return page.getByRole("checkbox").evaluateAll(
-    (boxes, { list, names }) => {
-      const heading = [
-        ...document.querySelectorAll("[data-list-heading]"),
-      ].find((element) => element.textContent.includes(list));
-      const from = heading?.getBoundingClientRect().top ?? NaN;
-      return names.map((name) => {
-        const box = boxes.find(
-          (box) => (box as HTMLInputElement).labels?.[0]?.textContent === name,
-        );
-        return (box?.getBoundingClientRect().top ?? NaN) - from;
-      });
-    },
-    { list, names: texts },
-  );
-}
-
-// A row can settle towards its final slot when the pointer lets go. Measure
-// how far it goes outside the interval between its position at release and
-// its final position, which catches a jump back to its old slot.
-async function watchForDropOvershoot(
-  page: Page,
-  list: string,
-  texts: string[],
-) {
-  const stop = await page.evaluateHandle(
-    ({ list, names }) => {
-      const heading = [
-        ...document.querySelectorAll("[data-list-heading]"),
-      ].find((element) => element.textContent.includes(list));
-      const boxes = [
-        ...document.querySelectorAll<HTMLInputElement>(
-          'input[type="checkbox"]',
-        ),
-      ];
-      const rows = names.map((name) =>
-        boxes.find((box) => box.labels?.[0]?.textContent === name),
-      );
-      const tops = () => {
-        const from = heading?.getBoundingClientRect().top ?? NaN;
-        return rows.map(
-          (row) => (row?.getBoundingClientRect().top ?? NaN) - from,
-        );
-      };
-      const start = tops();
-      const ranges = start.map((top) => ({ min: top, max: top }));
-      const sample = () => {
-        tops().forEach((top, index) => {
-          const range = ranges[index];
-          range.min = Math.min(range.min, top);
-          range.max = Math.max(range.max, top);
-        });
-        frame = requestAnimationFrame(sample);
-      };
-      let frame = requestAnimationFrame(sample);
-      return () => {
-        cancelAnimationFrame(frame);
-        return Math.max(
-          ...tops().map((end, index) =>
-            Math.max(
-              Math.min(start[index], end) - ranges[index].min,
-              ranges[index].max - Math.max(start[index], end),
-            ),
-          ),
-        );
-      };
-    },
-    { list, names: texts },
-  );
-  return async () => {
-    try {
-      return await stop.evaluate((finish) => finish());
-    } finally {
-      await stop.dispose();
-    }
-  };
-}
-
-// Drags with small mouse steps, as dnd-kit follows pointer moves rather than
-// the drop alone. Wait for the rows to slide aside before releasing the item.
-async function drag(
-  page: Page,
-  list: string,
-  from: string,
-  onto: string,
-  position: string,
-  order: string[],
-) {
-  const handle = page.getByRole("button", { name: `Move ${from}` });
-  const target = item(page, onto);
-  // Mouse positions are within the window, so the items must be on screen,
-  // and away from its edges, where dnd-kit scrolls the page while dragging
-  await target.evaluate((element) => {
-    element.scrollIntoView({ block: "center" });
-  });
-  const start = await handle.boundingBox();
-  const end = await target.boundingBox();
-  if (!start || !end) throw new Error("Nothing to drag");
-  const x = start.x + start.width / 2;
-  await page.mouse.move(x, start.y + start.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(x, end.y + end.height / 2 + 5, { steps: 10 });
-  await expect(
-    page.getByRole("status").filter({ hasText: `${from} is at` }),
-  ).toHaveText(`${from} is at ${position}.`);
-  let last: number[] = [];
-  await expect
-    .poll(
-      async () => {
-        const previous = last;
-        last = await itemTops(page, list, order);
-        return JSON.stringify(last) === JSON.stringify(previous);
-      },
-      { intervals: [300] },
-    )
-    .toBe(true);
-  const overshoot = await watchForDropOvershoot(page, list, order);
-  await page.mouse.up();
-  await expect.poll(() => shownOrder(page, order)).toEqual(order);
-  // Observe a full drop animation before measuring the rows' final positions.
-  await page.waitForTimeout(600);
-  return overshoot();
-}
-
-test("Items can be reordered on one device and the other sees the new order", async ({
-  page,
-  bobPage,
-}) => {
-  // A list of its own, so items other tests add cannot get in between
-  const aisle = uniqueName("Aisle");
-  const bread = uniqueName("Bread");
-  const cheese = uniqueName("Cheese");
-  const eggs = uniqueName("Eggs");
-  const names = [bread, cheese, eggs];
-  await openBothLists(page, bobPage);
-  await createList(page, aisle);
-  await addItemsToList(page, aisle, ...names);
-  // The add dialog gives focus back to its button once it has closed, which
-  // would close a menu opened before then
-  await expect(page.locator("#add-items")).toBeFocused();
-  await expandList(bobPage, aisle);
-  await expect(item(bobPage, eggs)).toBeVisible();
-
-  await test.step("When Alice taps an item's handle and moves it up, Bob sees it move", async () => {
-    await page.getByRole("button", { name: `Move ${eggs}` }).click();
-    await expect(
-      page.getByRole("menuitem", { name: "Move down" }),
-    ).toBeDisabled();
-    await page.getByRole("menuitem", { name: "Move up" }).click();
-    await expect
-      .poll(() => shownOrder(bobPage, names))
-      .toEqual([bread, eggs, cheese]);
-    await expect(
-      page.getByRole("status").filter({ hasText: "Moved" }),
-    ).toHaveText(`Moved ${eggs} to 2 of 3.`);
-  });
-
-  await test.step("When Bob drags an item down, Alice sees it move", async () => {
-    const order = [eggs, cheese, bread];
-    expect(
-      await drag(bobPage, aisle, bread, cheese, "3 of 3", order),
-    ).toBeLessThan(15);
-    await expect.poll(() => shownOrder(page, names)).toEqual(order);
-  });
-
-  await test.step("When Alice moves an item with the keyboard, Bob sees it move", async () => {
-    const handle = page.getByRole("button", { name: `Move ${bread}` });
-    // dnd-kit measures the list after each key, so wait for what a screen
-    // reader would hear before pressing the next
-    const heard = page.getByRole("status").filter({ hasText: bread });
-    await handle.focus();
-    await page.keyboard.press("Space");
-    await expect(handle).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("ArrowUp");
-    await expect(heard).toHaveText(`${bread} is at 2 of 3.`);
-    await page.keyboard.press("ArrowUp");
-    await expect(heard).toHaveText(`${bread} is at 1 of 3.`);
-    await page.keyboard.press("Space");
-    await expect(heard).toHaveText(`Dropped ${bread} at 1 of 3.`);
-    await expect
-      .poll(() => shownOrder(bobPage, names))
-      .toEqual([bread, eggs, cheese]);
-    await expect(handle).toBeFocused();
-  });
-
-  await test.step("Then the order is kept after reloading", async () => {
-    await bobPage.reload();
-    // Still open, as he opened it earlier in this tab
-    await expect(item(bobPage, bread)).toBeVisible();
-    await expect
-      .poll(() => shownOrder(bobPage, names))
-      .toEqual([bread, eggs, cheese]);
-  });
-});
-
-test("An item can be moved between two with no room between them", async ({
-  page,
-}) => {
-  const aisle = uniqueName("Aisle");
-  const bread = uniqueName("Bread");
-  const cheese = uniqueName("Cheese");
-  const eggs = uniqueName("Eggs");
-  const names = [bread, cheese, eggs];
-  await openList(page, getCredentials());
-  await createList(page, aisle);
-  await addItemsToList(page, aisle, ...names);
-
-  // Many moves between the same two items end with no number left between
-  // them, as when they share one
-  for (const name of [bread, cheese]) {
-    const id = await item(page, name).getAttribute("id");
-    await expect.poll(() => savedItem(id), SYNC).not.toBeNull();
-    await setSavedOrder(id, 1000);
-  }
-  // Loads the list again with the new orders
-  await page.reload();
-  await expect(item(page, eggs)).toBeVisible();
-  // Items sharing an order can be shown either way round
-  const [first, second, last] = await shownOrder(page, names);
-  expect(last).toBe(eggs);
-
-  await page.getByRole("button", { name: `Move ${eggs}` }).click();
-  await page.getByRole("menuitem", { name: "Move up" }).click();
-  await expect
-    .poll(() => shownOrder(page, names))
-    .toEqual([first, eggs, second]);
-  // All three are renumbered together
-  await expect
-    .poll(() => savedOrders(page, [first, eggs, second]))
-    .toEqual([1000, 1001, 1002]);
 });
 
 test("Focus stays on an item when another is added on the other device", async ({
@@ -1016,13 +592,12 @@ test("An item can be moved to another list and the other device sees it move", a
     // Focus goes to the item left behind
     await expect(item(page, cheese)).toBeFocused();
     await expect
-      .poll(async () => (await savedItem(id))?.fields, SYNC)
-      .not.toHaveProperty("listId");
-    await expect(
-      bobPage
-        .getByRole("button", { name: new RegExp(`^${aisle}`) })
-        .filter({ hasText: "1 to get" }),
-    ).toBeVisible();
+      .poll(async () => {
+        const saved = await savedItem(id);
+        return saved !== null && !Object.hasOwn(saved, "listId");
+      }, SYNC)
+      .toBe(true);
+    await expect(listHeading(bobPage, aisle)).toContainText("1 to get");
     await expect(item(bobPage, bread)).toBeVisible();
   });
 
@@ -1042,11 +617,7 @@ test("An item can be moved to another list and the other device sees it move", a
     await expect
       .poll(() => shownOrder(page, [bread, cheese]))
       .toEqual([cheese, bread]);
-    await expect(
-      page
-        .getByRole("button", { name: new RegExp(`^${aisle}`) })
-        .filter({ hasText: "2 to get" }),
-    ).toBeVisible();
+    await expect(listHeading(page, aisle)).toContainText("2 to get");
   });
 });
 
@@ -1057,7 +628,7 @@ test("The menu stays open when its handle scrolls off the screen", async ({
   const bread = uniqueName("Bread");
   // Short enough that the top of the page leaves the new list out of sight
   await page.setViewportSize({ width: 390, height: 500 });
-  await openList(page, getCredentials());
+  await openList(page);
   await createList(page, aisle);
   await addItemsToList(page, aisle, bread);
   // The add dialog gives focus back to its button once it has closed

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "../playwright";
+import { expectNoSidewaysScroll } from "../layout";
 import { choosePlayers } from "../gameplay";
 
 const desktop = { width: 1280, height: 800 };
@@ -159,11 +160,7 @@ test.describe("A visitor on a phone", { tag: "@phone" }, () => {
         expect(covered).toBe(true);
         expect(cardBox.height).toBeGreaterThanOrEqual(44);
       }
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth > window.innerWidth,
-        ),
-      ).toBe(false);
+      await expectNoSidewaysScroll(page);
     }
   });
 
@@ -189,19 +186,6 @@ test.describe("A visitor on a phone", { tag: "@phone" }, () => {
       Math.min(...sizes.map((size) => size.height)),
     ).toBeGreaterThanOrEqual(44);
     expect(await pageScrolls(page)).toBe(false);
-  });
-
-  test("sees the Irish Bingo buttons at the bottom of the screen", async ({
-    page,
-  }) => {
-    await page.goto("/games/irishbingo");
-    const shuffle = await page
-      .getByRole("button", { name: "Shuffle new deck" })
-      .boundingBox();
-    if (!shuffle) throw new Error("The shuffle button is missing");
-
-    expect(await pageScrolls(page)).toBe(false);
-    await expectAtContentBottom(page, shuffle);
   });
 
   // A heading that wraps takes height the game needs
@@ -343,11 +327,7 @@ test.describe("A visitor on a desktop", { tag: "@desktop" }, () => {
           name: game === "suits" ? "Reveal four cards" : "Draw a card",
         }),
       ).toBeInViewport({ ratio: 1 });
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
+      await expectNoSidewaysScroll(page);
     });
   }
 

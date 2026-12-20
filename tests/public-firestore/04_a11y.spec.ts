@@ -1,21 +1,12 @@
 import { test, expect } from "../playwright";
 import { expectNoUnexpectedAxeViolations, schemes, useScheme } from "../axe";
 import { mockConfetti } from "../confetti";
-// Distinct page layouts; game states and dialogs are exercised below.
-const publicRoutes = [
-  "/",
-  "/games",
-  "/games/buzzer",
-  "/decisionmaker",
-  "/whiskyjournal",
-  "/films",
-  "/cocktails",
-  "/tools",
-  "/tools/word-counter",
-  "/games/uno-tracker",
-  "/games/uno-tracker/stats",
-  "/games/uno-tracker/history",
-];
+import { scriptRandom } from "../gameplay";
+import { seededRandom } from "../random";
+import { discoverRoutes } from "../../src/discover-routes";
+// Every public page as it first loads, so a new page is scanned without being
+// added here. Game states and dialogs are exercised below.
+const { publicRoutes } = discoverRoutes();
 
 test(
   "contrast exceptions do not hide other colours, text or accessibility failures",
@@ -70,7 +61,7 @@ for (const scheme of schemes) {
       await useScheme(page, scheme);
     });
 
-    for (const path of publicRoutes) {
+    for (const { path } of publicRoutes) {
       test(`${path} passes accessibility checks`, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator("h1")).toBeVisible();
@@ -310,28 +301,7 @@ for (const scheme of schemes) {
       page,
     }) => {
       await page.goto("/games/snakesandladders");
-      await page.evaluate(() => {
-        window.addEventListener(
-          "click",
-          (event) => {
-            if (
-              !(event.target instanceof Element) ||
-              event.target.closest("button")?.textContent !== "Start game!"
-            )
-              return;
-            let calls = 0;
-            let seed = 74;
-            Math.random = () => {
-              calls++;
-              if (calls === 1) return 0;
-              if (calls === 2) return 87.1 / 97;
-              seed = (seed * 1664525 + 1013904223) >>> 0;
-              return seed / 4294967296;
-            };
-          },
-          { capture: true },
-        );
-      });
+      await scriptRandom(page, "Start game!", seededRandom(74), [0, 87.1 / 97]);
       await page.getByRole("button", { name: "Start game!" }).click();
       await page.evaluate(() => {
         Math.random = () => 0.2;
@@ -374,28 +344,21 @@ test(
     await useScheme(page, "dark");
     await page.goto("/games/boomboompirate");
     await page.getByLabel("Number of ropes").fill("5");
+    // With five ropes, 0.3 puts the trap on the second rope.
+    await scriptRandom(page, "Start Game", seededRandom(1), [0.3]);
     await page.getByRole("button", { name: "Start Game" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Rope 1" })).toBeFocused();
 
-    // Pull each rope by keyboard until one is the trap
-    for (let rope = 1; rope <= 5; rope++) {
-      await page
-        .getByRole("button", { name: `Rope ${rope.toString()}` })
-        .focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText(
-        `Rope ${rope.toString()} `,
-        { timeout: 5_000 },
-      );
-      if ((await page.getByRole("status").textContent())?.includes("trap")) {
-        break;
-      }
-      await expect(
-        page.getByRole("button", { name: `Rope ${rope.toString()}, safe` }),
-      ).toBeFocused();
-    }
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Rope 1 is safe");
+    await expect(
+      page.getByRole("button", { name: "Rope 1, safe" }),
+    ).toBeFocused();
 
+    await page.getByRole("button", { name: "Rope 2" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Rope 2 was the trap");
     const dialog = page.getByRole("dialog", { name: "Boom!" });
     await expect(dialog).toBeVisible({ timeout: 5_000 });
     await page.keyboard.press("Escape");

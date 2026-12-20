@@ -1,4 +1,12 @@
-import { test, expect } from "../playwright";
+import { test, expect, type Page } from "../playwright";
+import { scriptRandom } from "../gameplay";
+import { seededRandom } from "../random";
+
+async function rollSixes(page: Page) {
+  await page.evaluate(() => {
+    Math.random = () => 0.99;
+  });
+}
 
 test.describe("A player who requests reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
@@ -8,28 +16,7 @@ test.describe("A player who requests reduced motion", () => {
     isMobile,
   }) => {
     await page.goto("/games/snakesandladders");
-    await page.evaluate(() => {
-      window.addEventListener(
-        "click",
-        (event) => {
-          if (
-            !(event.target instanceof Element) ||
-            event.target.closest("button")?.textContent !== "Start game!"
-          )
-            return;
-          let calls = 0;
-          let seed = 74;
-          Math.random = () => {
-            calls++;
-            if (calls === 1) return 0;
-            if (calls === 2) return 96.1 / 97;
-            seed = (seed * 1664525 + 1013904223) >>> 0;
-            return seed / 4294967296;
-          };
-        },
-        { capture: true },
-      );
-    });
+    await scriptRandom(page, "Start game!", seededRandom(74), [0, 96.1 / 97]);
     await page.getByRole("button", { name: "Start game!" }).click();
     await page.clock.install({ time: new Date("2026-11-05T12:00:00Z") });
     await page.clock.pauseAt(new Date("2026-11-05T12:01:00Z"));
@@ -124,28 +111,11 @@ test.describe("A player who requests reduced motion", () => {
     isMobile,
   }) => {
     await page.goto("/games/snakesandladders");
-    await page.evaluate(() => {
-      // Keep square 6 clear of snakes and ladders on every restart. A random
-      // Game Update can appear after an isVisible check and block Players.
-      window.addEventListener(
-        "click",
-        (event) => {
-          if (!(event.target instanceof Element)) return;
-          const button = event.target.closest("button");
-          if (button?.textContent === "Start game!") {
-            let seed = 2;
-            Math.random = () => {
-              seed = (seed * 1664525 + 1013904223) >>> 0;
-              return seed / 4294967296;
-            };
-          } else if (button?.textContent.startsWith("Roll Dice")) {
-            Math.random = () => 0.99;
-          }
-        },
-        { capture: true },
-      );
-    });
+    // Keep square 6 clear of snakes and ladders on every restart. A random
+    // Game Update can appear after an isVisible check and block Players.
+    await scriptRandom(page, "Start game!", seededRandom(2));
     await page.getByRole("button", { name: "Start game!" }).click();
+    await rollSixes(page);
     await page.clock.install({ time: new Date("2026-11-05T12:00:00Z") });
     await page.clock.pauseAt(new Date("2026-11-05T12:01:00Z"));
     await page.getByRole("button", { name: /^Roll Dice/ }).click();
@@ -171,6 +141,7 @@ test.describe("A player who requests reduced motion", () => {
       .getByRole("button", { name: "Restart Game", exact: true })
       .click();
     await page.getByRole("button", { name: "Start game!" }).click();
+    await rollSixes(page);
     await page.getByRole("button", { name: /^Roll Dice/ }).click();
     if (isMobile)
       await page.getByRole("button", { name: "Players", exact: true }).click();

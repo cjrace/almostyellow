@@ -6,7 +6,8 @@ import {
   type Request,
   type Route,
 } from "../playwright";
-import { users } from "../firebase/fixtures";
+import { expectNoSidewaysScroll } from "../layout";
+import { signIn, submitLogin } from "../admin/helpers";
 import { expectNoUnexpectedAxeViolations, useScheme } from "../axe";
 
 async function expectTextInsideCap(button: Locator) {
@@ -83,11 +84,7 @@ test.describe("Quiz host and guests", () => {
         .getByRole("link", { name: "Create a room", exact: true })
         .click();
       await page.waitForURL(/\/admin\/login\?/);
-      await page
-        .getByPlaceholder("e.g. simply@thebest.co.uk")
-        .fill(users.alice.email);
-      await page.getByPlaceholder("Enter password").fill(users.alice.password);
-      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await submitLogin(page);
       await page.waitForURL("/games/buzzer");
       await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
     });
@@ -182,11 +179,7 @@ test.describe("Quiz host and guests", () => {
     await page.unroute("**/api/buzzer");
     await page.getByRole("button", { name: "Join room", exact: true }).click();
     await expect(alert).toContainText("This room code is not available");
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysScroll(page);
     if (testInfo.project.name === "Google Chrome")
       await expectNoUnexpectedAxeViolations(page);
   });
@@ -227,13 +220,9 @@ test.describe("Quiz host and guests", () => {
           page.getByRole("button", { name: "Join with a code", exact: true }),
         ).toBeEnabled();
       });
-      await page.goto("/admin/login");
-      await page
-        .getByPlaceholder("e.g. simply@thebest.co.uk")
-        .fill(users.alice.email);
-      await page.getByPlaceholder("Enter password").fill(users.alice.password);
-      await page.getByRole("button", { name: "Log in", exact: true }).click();
-      await page.waitForURL("/");
+      await signIn(page);
+      // A fresh load, so no sign-in request is still running when host
+      // actions are counted below
       await page.goto("/games/buzzer");
       await page
         .getByRole("button", { name: "Create a room", exact: true })
@@ -416,11 +405,7 @@ test.describe("Quiz host and guests", () => {
             guest.getByRole("status").filter({ hasText: /^You're (2nd|1st)/ }),
           ).toBeVisible();
         });
-        expect(
-          await guest.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        ).toBe(true);
+        await expectNoSidewaysScroll(guest);
         await page.screenshot({
           path: testInfo.outputPath("buzzer-host.png"),
           fullPage: true,

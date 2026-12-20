@@ -5,7 +5,8 @@
 // hydrating puts every form field back to its starting value, so a test that
 // types straight away loses what it typed. src/components/hydrated.tsx marks
 // <html> once React has hydrated.
-import { test as base, type Page } from "@playwright/test";
+import { test as base, type Browser, type Page } from "@playwright/test";
+import { BASE_URL } from "./ports.mts";
 
 export * from "@playwright/test";
 
@@ -28,6 +29,13 @@ export function waitsForHydration(page: Page) {
     return response;
   };
   return page;
+}
+
+// A page in a browser of its own, as on another person's phone. It shares no
+// sign-in with the test's page. Close its context when finished with it
+export async function openSecondDevice(browser: Browser) {
+  const context = await browser.newContext({ baseURL: `${BASE_URL}/` });
+  return waitsForHydration(await context.newPage());
 }
 
 export const test = base.extend({

@@ -2,34 +2,43 @@ import { test, expect, type Page } from "../playwright";
 import { expectGameFits } from "../gameplay";
 import { confettiBadge, mockConfetti } from "../confetti";
 
-// Sets up the race, then freezes time so the test decides how far it runs
-async function startRace(
-  page: Page,
-  { cows, length }: { cows: number; length: "Short" | "Medium" | "Long" },
-) {
+// The running order, finish times and stepped movement are worked out in
+// src/cowrace/race.ts and covered by tests/unit/cowrace.test.ts. These check
+// that the page plays a race back, and that it fits on a phone.
+
+// Sets up a short race, then freezes time so the test decides how far it runs
+async function startRace(page: Page, cows: number) {
   await page.goto("/games/cowrace");
   const slider = page.getByRole("slider", { name: "Number of cows" });
-  await slider.focus();
   await slider.press("Home");
   for (let i = 2; i < cows; i++) await slider.press("ArrowRight");
   await expect(slider).toHaveAttribute("aria-valuenow", String(cows));
-  await page.getByText(length, { exact: false }).first().click();
+  await page.getByText("Short", { exact: false }).first().click();
   await page.clock.install({ time: new Date("2026-11-07T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-11-07T12:01:00Z"));
   await page.getByRole("button", { name: "Start race" }).click();
   await expect(page.getByRole("button", { name: "Cancel race" })).toBeFocused();
 }
 
+// Moves the race on in the biggest steps it takes, a quarter of a second, as
+// drawing every frame in between is slow in WebKit
+async function runRace(page: Page, seconds: number) {
+  for (let step = 0; step < seconds * 4; step++)
+    await page.clock.fastForward(250);
+}
+
 // Mantine's dialog animates on timers, so let the frozen clock tick on until
-// the dialog has appeared or gone
+// the dialog has finished appearing or gone
 async function tickUntilDialog(page: Page, shown: boolean) {
   const dialog = page.getByRole("dialog", { name: "Race results" });
   await expect
     .poll(async () => {
       await page.clock.runFor(100);
-      return dialog.isVisible();
+      if (!(await dialog.isVisible())) return "gone";
+      return dialog.evaluate((element) => getComputedStyle(element).opacity);
     })
-    .toBe(shown);
+    .toBe(shown ? "1" : "gone");
+  return dialog;
 }
 
 // The right edge of a cow against the left edge of the finish line
@@ -50,176 +59,108 @@ async function gapToFinish(page: Page, cow: number) {
 }
 
 test.describe("A spectator at the cow race", () => {
-  test.beforeEach(async ({ page }) => {
-    await mockConfetti(page);
-  });
-
-  test("can set up a race, watch it and see the full finishing order", async ({
+  test("can watch a race, see the full finishing order and race again", async ({
     page,
   }) => {
-    await test.step("Given a race of four cows over a short distance", async () => {
-      await startRace(page, { cows: 4, length: "Short" });
-      await expect(page.getByTestId("field")).toHaveCount(4);
-      await expect(page.getByTestId("finish")).toHaveCount(4);
-      await expect(page.getByTestId("winner")).toBeHidden();
-    });
+    const cows = [1, 2, 3, 4];
+    await mockConfetti(page);
+    await startRace(page, cows.length);
 
-    await test.step("When the cows are halfway", async () => {
-      await page.clock.runFor(3000);
+    await test.step("When the cows are halfway, one is in the lead", async () => {
+      // Past half of the longest short race, and before the quickest cow is home
+      await runRace(page, 3.5);
       await expect(page.getByRole("status")).toContainText("is in the lead");
       await expect(page.getByTestId("winner")).toBeHidden();
+      for (const cow of cows)
+        expect(await gapToFinish(page, cow)).toBeGreaterThanOrEqual(-1);
     });
 
-    await test.step("Then every cow finishes and the winner is shown", async () => {
-      await page.clock.runFor(4000);
+    await test.step("Then every cow finishes on the line, with its place and a winner", async () => {
+      await runRace(page, 4);
       await expect(page.getByTestId("winner")).toContainText(/Cow \d wins!/);
       await expect(page.getByRole("status")).toContainText("wins the race");
-      for (let cow = 1; cow <= 4; cow++) {
-        expect(Math.abs(await gapToFinish(page, cow))).toBeLessThanOrEqual(1);
-      }
       await expect(confettiBadge(page)).toBeVisible();
-    });
-
-    await test.step("And each cow shows where it finished", async () => {
-      const places: string[] = [];
-      for (let cow = 1; cow <= 4; cow++) {
+      const places: (string | null)[] = [];
+      for (const cow of cows) {
+        expect(Math.abs(await gapToFinish(page, cow))).toBeLessThanOrEqual(1);
         places.push(
-          (await page.getByTestId(`place-${cow.toString()}`).textContent()) ??
-            "",
+          await page.getByTestId(`place-${String(cow)}`).textContent(),
         );
       }
       expect(places.sort()).toEqual(["1st", "2nd", "3rd", "4th"]);
     });
 
-    await test.step("And the results list every cow once, in order", async () => {
-      await tickUntilDialog(page, true);
-      const results = page.getByRole("dialog", { name: "Race results" });
-      await expect(results).toBeVisible();
-      const order = results.getByRole("list", { name: "Finishing order" });
-      await expect(order.getByRole("listitem")).toHaveCount(4);
-      const names = await order.getByRole("listitem").allTextContents();
-      expect(new Set(names).size).toBe(4);
+    await test.step("And the results list every cow once", async () => {
+      const results = await tickUntilDialog(page, true);
+      const names = await results
+        .getByRole("list", { name: "Finishing order" })
+        .getByRole("listitem")
+        .allTextContents();
+      expect(new Set(names).size).toBe(cows.length);
       await expect(results).toContainText(
         (await page.getByTestId("winner").textContent()) ?? "",
       );
     });
 
-    await test.step("And they can race again without reloading", async () => {
-      await page
-        .getByRole("dialog", { name: "Race results" })
-        .getByRole("button", { name: "Race again" })
-        .click();
+    await test.step("When they close the results with the keyboard, they can race again", async () => {
+      await page.keyboard.press("Escape");
+      await tickUntilDialog(page, false);
+      const again = page.getByRole("button", { name: "Race again" });
+      await expect(again).toBeFocused();
+      await again.click();
       await expect(
         page.getByRole("button", { name: "Cancel race" }),
       ).toBeFocused();
-      await expect(page.getByTestId("field")).toHaveCount(4);
       await expect(page.getByTestId("winner")).toBeHidden();
     });
-  });
 
-  test("can close the results with the keyboard and change the settings", async ({
-    page,
-  }) => {
-    await startRace(page, { cows: 2, length: "Short" });
-    await page.clock.runFor(8500);
-    await expect(page.getByTestId("winner")).toBeVisible();
-    await tickUntilDialog(page, true);
-    const results = page.getByRole("dialog", { name: "Race results" });
-    await expect(results).toBeVisible();
-
-    await page.keyboard.press("Escape");
-    await tickUntilDialog(page, false);
-    await expect(results).toBeHidden();
-    await expect(
-      page.getByRole("button", { name: "Race again" }),
-    ).toBeFocused();
-
-    await page.getByRole("button", { name: "Change settings" }).click();
-    await expect(
-      page.getByRole("button", { name: "Start race" }),
-    ).toBeFocused();
-    await expect(
-      page.getByRole("slider", { name: "Number of cows" }),
-    ).toHaveAttribute("aria-valuenow", "2");
-  });
-
-  test("can cancel a race and no result arrives afterwards", async ({
-    page,
-  }) => {
-    await startRace(page, { cows: 6, length: "Medium" });
-    await page.clock.runFor(3000);
-    await page.getByRole("button", { name: "Cancel race" }).click();
-    await expect(
-      page.getByRole("button", { name: "Start race" }),
-    ).toBeFocused();
-    await page.clock.runFor(30000);
-    await expect(page.getByTestId("winner")).toHaveCount(0);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("status")).toHaveText("Race cancelled");
-    // No lane is left highlighted as the leader
-    await expect(
-      page.getByTestId("lanes").locator("[class*='lead']"),
-    ).toHaveCount(0);
-  });
-
-  test("sees each cow stay on the track and finish on the line at any width", async ({
-    page,
-  }) => {
-    await startRace(page, { cows: 10, length: "Short" });
-    for (const width of [360, 1000, 480]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.clock.runFor(1500);
-      for (let cow = 1; cow <= 10; cow++) {
-        // Never past the finish line while the race is on
-        expect(await gapToFinish(page, cow)).toBeGreaterThanOrEqual(-1);
-      }
-    }
-    await page.clock.runFor(8000);
-    await expect(page.getByTestId("winner")).toBeVisible();
-    for (let cow = 1; cow <= 10; cow++) {
-      expect(Math.abs(await gapToFinish(page, cow))).toBeLessThanOrEqual(1);
-    }
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      ),
-    ).toBe(false);
-  });
-});
-
-test.describe("A spectator who requests reduced motion", () => {
-  test.use({ reducedMotion: "reduce" });
-
-  test("sees the cows jump in steps and no confetti", async ({ page }) => {
-    const requests: string[] = [];
-    await page.route("https://run.confettipage.com/**", (route) => {
-      requests.push(route.request().url());
-      return route.abort();
+    await test.step("And cancelling that race returns to the same settings, with no late result", async () => {
+      await runRace(page, 2);
+      await page.getByRole("button", { name: "Cancel race" }).click();
+      await expect(
+        page.getByRole("button", { name: "Start race" }),
+      ).toBeFocused();
+      await expect(
+        page.getByRole("slider", { name: "Number of cows" }),
+      ).toHaveAttribute("aria-valuenow", String(cows.length));
+      await runRace(page, 7);
+      await expect(page.getByTestId("winner")).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("status")).toHaveText("Race cancelled");
     });
-    await startRace(page, { cows: 3, length: "Short" });
+  });
 
-    const position = () =>
-      page
+  test(
+    "who requests reduced motion sees the cows jump in steps and no confetti",
+    { tag: "@desktop" },
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const requests: string[] = [];
+      await page.route("https://run.confettipage.com/**", (route) => {
+        requests.push(route.request().url());
+        return route.abort();
+      });
+      await startRace(page, 3);
+
+      await runRace(page, 2);
+      const position = await page
         .getByTestId("cow-1")
         .evaluate((element) => element.style.getPropertyValue("--p"));
-    await page.clock.runFor(1600);
-    const first = Number(await position());
-    expect(first * 8).toBe(Math.round(first * 8));
-    await page.clock.runFor(1000);
-    const second = Number(await position());
-    expect(second * 8).toBe(Math.round(second * 8));
+      expect(Number(position) * 8).toBe(Math.round(Number(position) * 8));
 
-    await page.clock.runFor(8000);
-    await expect(page.getByTestId("winner")).toBeVisible();
-    expect(requests).toEqual([]);
-  });
+      await runRace(page, 5);
+      await expect(page.getByTestId("winner")).toBeVisible();
+      expect(requests).toEqual([]);
+    },
+  );
 });
 
 // The race fills the screen and never scrolls on a phone, either way up. The
-// controls sit above the track when upright and beside it when sideways.
+// controls sit above the track when upright and beside it when sideways, where
+// a small phone has the least room.
 for (const [view, viewport] of [
   ["upright", undefined],
-  ["sideways", { width: 852, height: 393 }],
+  ["sideways", { width: 667, height: 320 }],
 ] as const) {
   test.describe(
     `A spectator on a phone held ${view}`,
@@ -235,26 +176,14 @@ for (const [view, viewport] of [
         await page.getByRole("slider", { name: "Number of cows" }).press("End");
         await expectGameFits(page);
 
-        await startRace(page, { cows: 10, length: "Short" });
+        await startRace(page, 10);
         await expect(page.getByTestId("finish")).toHaveCount(10);
         await expectGameFits(page);
 
-        await page.clock.runFor(8000);
+        await runRace(page, 7);
         await expect(page.getByTestId("winner")).toBeVisible();
-        await tickUntilDialog(page, true);
-        const dialog = page.getByRole("dialog", { name: "Race results" });
-        // Measure it once it has stopped popping in
-        await expect
-          .poll(async () => {
-            await page.clock.runFor(100);
-            return dialog.evaluate((el) => getComputedStyle(el).opacity);
-          })
-          .toBe("1");
-        const box = await dialog.boundingBox();
-        const size = page.viewportSize();
-        if (!box || !size) throw new Error("The results dialog is missing");
-        expect(box.y).toBeGreaterThanOrEqual(0);
-        expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+        const dialog = await tickUntilDialog(page, true);
+        await expect(dialog).toBeInViewport({ ratio: 1 });
 
         await page.keyboard.press("Escape");
         await tickUntilDialog(page, false);

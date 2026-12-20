@@ -40,6 +40,9 @@ export async function clickConfetti(page: Page) {
 export async function showConfetti(page: Page) {
   await clickConfetti(page);
   await expect(confettiBadge(page)).toBeVisible();
+  // Leave the button, or its tooltip stays over the page
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
 }
 
 export async function expectClearOfBadge(control: Locator, page: Page) {
