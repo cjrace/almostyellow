@@ -454,11 +454,19 @@ describe("timestamps", () => {
   );
 });
 
-// Even an authorised browser must use the validated Uno server actions.
-test("Uno documents, events and device leases refuse direct browser access", async () => {
+// The scoreboard and games are public to read, for the backup, but even an
+// authorised browser must use the validated Uno server actions to change them.
+test("anyone can read the Uno scoreboard and games but not change them", async () => {
+  for (const path of ["uno/scoreboard", "unoGames/test-game"]) {
+    for (const db of [anonymous(), signedInAs(users.alice.uid)]) {
+      await assertSucceeds(getDoc(doc(db, path)));
+      await assertFails(setDoc(doc(db, path), { cam: 99 }));
+    }
+  }
+});
+
+test("Uno events and device leases refuse direct browser access", async () => {
   for (const path of [
-    "uno/scoreboard",
-    "unoGames/test-game",
     "unoGames/test-game/events/test-event",
     "unoLeases/test-lease",
   ]) {

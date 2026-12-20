@@ -26,7 +26,7 @@ Historic-game entry remains available while changes await sync. If a returned sn
 
 ## Late rounds and security
 
-`uno/scoreboard` stores lifetime totals and the active/last-finished game references. `unoGames/{id}` holds live or historic games; its `events` subcollection holds immutable scoring events for duplicate-round detection and offline retries. These events are not displayed on the history page. Private `unoLeases/{id}` documents bind a scoring permission to an authorised account and original game. Direct browser reads and writes to these collections are denied; public server reads omit event account identifiers and scoring permissions.
+`uno/scoreboard` stores lifetime totals and the active/last-finished game references. `unoGames/{id}` holds live or historic games; its `events` subcollection holds immutable scoring events for duplicate-round detection and offline retries. These events are not displayed on the history page. Private `unoLeases/{id}` documents bind a scoring permission to an authorised account and original game. Browsers may read the scoreboard and games directly, which the daily backup relies on (`docs/backups.md`), but every write goes through the server actions. Direct browser reads of events and leases are denied, and public server reads omit event account identifiers and scoring permissions.
 
 A scoring permission can only be issued while its game is active. When an offline device reconnects, its previously issued permission lets queued changes amend that original game, even if a new game has started. Scores, lifetime totals and the amended result update atomically; statistics derive from the revised game records. Ordinary controls never add points to a game known to be completed.
 

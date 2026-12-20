@@ -165,10 +165,14 @@ service cloud.firestore {
       allow delete: if isAuthorized();
     }
 
-    // Uno uses authenticated server actions only, including its public reads.
-    // Scoring leases and event account identifiers stay private to the server.
-    match /uno/{id} { allow read, write: if false; }
-    match /unoGames/{id}/{document=**} { allow read, write: if false; }
+    // Uno changes go through authenticated server actions only. The scoreboard
+    // and games hold no account identifiers and the tracker shows them
+    // publicly, so anyone may read them, which lets the daily backup read
+    // them without a credential (docs/backups.md). Scoring events and leases
+    // hold account identifiers and stay private to the server.
+    match /uno/{id} { allow read: if true; allow write: if false; }
+    match /unoGames/{id} { allow read: if true; allow write: if false; }
+    match /unoGames/{id}/events/{eventId} { allow read, write: if false; }
     match /unoLeases/{id} { allow read, write: if false; }
 
     function roomAccess(code) {
