@@ -14,6 +14,7 @@ import CardGameTitle from "@/components/cardgametitle";
 import PlayingCard, { usePreloadCards } from "@/components/playingcard";
 import layout from "@/styles/cardgame.module.css";
 import styles from "@/styles/playingcard.module.css";
+import { trackEvent } from "@/components/analytics";
 
 // The title, instructions and credit, which the page puts in its header
 export function RedOrBlackTitle() {
@@ -63,6 +64,8 @@ export default function RedOrBlack() {
   const drawCard = () => {
     const currentDeck = deck ?? shuffleDeck(createCardDeck());
     if (currentDeck.length === 0) return;
+    // There is no start button: a round begins with the first card of a deck
+    if (deck === null) trackEvent("game-start:red-or-black");
 
     const { drawn, remaining } = drawCards(currentDeck, 1);
     if (remaining.length === 0) focusNextRef.current = shuffleButtonRef;

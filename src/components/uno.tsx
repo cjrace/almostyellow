@@ -67,6 +67,7 @@ import UnoScoreboard from "@/components/unoscoreboard";
 import UnoWinner from "@/components/unowinner";
 import layout from "@/styles/cardgame.module.css";
 import table from "@/styles/unotable.module.css";
+import { trackEvent } from "@/components/analytics";
 
 const STORAGE_KEY = "uno-room";
 // The clock, read when a move is sent or answered
@@ -430,6 +431,8 @@ export default function Uno({
       playerId: removeId,
     });
     if (result?.error) throw new Error(result.error);
+    // Only a start the room accepted counts, not a refused one
+    if (action === "start") trackEvent("game-start:uno");
   }
 
   async function leave() {

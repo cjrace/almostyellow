@@ -101,7 +101,16 @@ See [Quiz buzzer](docs/buzzer.md) for rooms, guest identities, recovery and vali
 
 Page views are counted with hosted [GoatCounter](https://www.goatcounter.com/), using `src/components/goatcounter.tsx`. It sends one page view per navigation with the pathname alone, so query strings and fragments are never sent. The admin pages are not counted. The word counter gets a plain page view like any other page, and nothing else: no events, and its text and `?method=` setting stay out of the request. No clicks are recorded.
 
-Custom events go through `trackEvent` in `src/components/analytics.ts`, which sends only names from its allowed list: fixed, lower-case, hyphenated and shaped `area:detail`, such as `game-start:uno`. Nothing variable goes into a name, so there are no room codes, player names, titles, chosen filter values or URLs. Events wait in a short queue if GoatCounter's script has not loaded yet, are dropped if it is blocked, and are never sent from the admin pages or the word counter. Like the page views, they send nothing unless the endpoint variable is set. The helper is in place, but nothing calls it yet.
+Custom events go through `trackEvent` in `src/components/analytics.ts`, which sends only names from its allowed list: fixed, lower-case, hyphenated and shaped `area:detail`, such as `game-start:uno`. Nothing variable goes into a name, so there are no room codes, player names, titles, chosen filter values or URLs. Events wait in a short queue if GoatCounter's script has not loaded yet, are dropped if it is blocked, and are never sent from the admin pages or the word counter. Like the page views, they send nothing unless the endpoint variable is set.
+One event is sent when a game round starts, to answer which games get played. The name is `game-start:` and a fixed slug: `uno`, `boom-boom-pirate`, `suits`, `snakes-and-ladders`, `red-or-black`, `irish-bingo` or `cow-race`.
+
+- Online Uno sends it when the host's start is accepted by the room, for "Start the round" and "Play again". A refused start sends nothing, and guests send nothing.
+- Boom Boom Pirate, Snakes and Ladders and Cow race send it when "Start game", "Start game!" or "Start race" is pressed, and again for each race started after that ("Race again").
+- Suits sends it for "Start game" and "Play again with same players".
+- Red or Black and Irish Bingo have no start button, so the event is sent for the first card drawn from each deck, including the first card after "Shuffle new deck".
+- The Uno score tracker, including "Start new game", and the quiz buzzer send no events.
+
+GoatCounter's session handling can count a repeated event from the same visitor only once; its `no_session` option, which these calls leave unset, counts every one. Read the totals as roughly how many people started each game, not every round.
 
 Set `NEXT_PUBLIC_GOATCOUNTER_ENDPOINT` (for example `https://<site-code>.goatcounter.com/count`) in Vercel for Production only. Without it, previews, local builds and the tests load nothing; the test environment sets a fake endpoint and stubs the script.
 

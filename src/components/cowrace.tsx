@@ -37,6 +37,7 @@ import {
   steppedProgress,
 } from "@/cowrace/race";
 import layout from "@/styles/cowrace.module.css";
+import { trackEvent } from "@/components/analytics";
 
 type Phase = "setup" | "racing" | "finished";
 
@@ -190,6 +191,7 @@ export default function CowRace() {
     setResultsOpen(false);
     focusTargetRef.current = "cancel";
     setPhase("racing");
+    trackEvent("game-start:cow-race");
   }, [cowCount, duration]);
 
   const cancelRace = () => {

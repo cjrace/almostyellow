@@ -64,6 +64,13 @@ describe("The allowed events", () => {
     }
     expect(new Set(ALLOWED_EVENTS).size).toBe(ALLOWED_EVENTS.length);
   });
+
+  it("has nothing for the Uno score tracker or the quiz buzzer", async () => {
+    const { ALLOWED_EVENTS } = await load();
+    expect(
+      ALLOWED_EVENTS.filter((name) => /tracker|buzzer/.test(name)),
+    ).toEqual([]);
+  });
 });
 
 describe("trackEvent", () => {
