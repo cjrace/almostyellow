@@ -4,52 +4,65 @@ import { discoverRoutes } from "../../src/discover-routes";
 
 const { publicRoutes } = discoverRoutes();
 
-for (const { path } of publicRoutes) {
-  test(`${path} can be found and shared`, async ({ page }) => {
-    await page.goto(path);
+test("Public pages have unique titles and descriptions and can be shared", async ({
+  page,
+}) => {
+  const titles = new Set<string>();
+  const descriptions = new Set<string>();
+  for (const { path } of publicRoutes) {
+    await test.step(path, async () => {
+      await page.goto(path);
 
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await expect(page.locator("h1")).toHaveCount(1);
 
-    const description = await page
-      .locator('meta[name="description"]')
-      .getAttribute("content");
-    expect(description?.length).toBeGreaterThan(0);
-    expect(description?.length).toBeLessThanOrEqual(160);
+      const title = await page.title();
+      expect(title).not.toBe("");
+      expect(titles).not.toContain(title);
+      titles.add(title);
+      const description =
+        (await page
+          .locator('meta[name="description"]')
+          .getAttribute("content")) ?? "";
+      expect(descriptions).not.toContain(description);
+      descriptions.add(description);
+      expect(description.length).toBeGreaterThan(0);
+      expect(description.length).toBeLessThanOrEqual(160);
 
-    const canonical = await page
-      .locator('link[rel="canonical"]')
-      .getAttribute("href");
-    expect(canonical?.replace(/\/$/, "")).toBe(
-      `${siteUrl}${path === "/" ? "" : path}`,
-    );
-    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
-      "content",
-      /.+/,
-    );
-    await expect(
-      page.locator('meta[property="og:description"]'),
-    ).toHaveAttribute("content", /.+/);
-    const image = await page
-      .locator('meta[property="og:image"]')
-      .first()
-      .getAttribute("content");
-    expect(new URL(image ?? "").origin).toBe(siteUrl);
-    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+      const canonical = await page
+        .locator('link[rel="canonical"]')
+        .getAttribute("href");
+      expect(canonical?.replace(/\/$/, "")).toBe(
+        `${siteUrl}${path === "/" ? "" : path}`,
+      );
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+        "content",
+        /.+/,
+      );
+      await expect(
+        page.locator('meta[property="og:description"]'),
+      ).toHaveAttribute("content", /.+/);
+      const image = await page
+        .locator('meta[property="og:image"]')
+        .first()
+        .getAttribute("content");
+      expect(new URL(image ?? "").origin).toBe(siteUrl);
+      await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 
-    if (path === "/") {
-      const json = await page
-        .locator('script[type="application/ld+json"]')
-        .textContent();
-      expect(JSON.parse(json ?? "")).toEqual({
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "Almost Yellow",
-        url: siteUrl,
-      });
-    }
-  });
-}
+      if (path === "/") {
+        const json = await page
+          .locator('script[type="application/ld+json"]')
+          .textContent();
+        expect(JSON.parse(json ?? "")).toEqual({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "Almost Yellow",
+          url: siteUrl,
+        });
+      }
+    });
+  }
+});
 
 test("A shared Uno room link shows the challenge picture", async ({
   page,
@@ -63,24 +76,6 @@ test("A shared Uno room link shows the challenge picture", async ({
   expect(image).toBe(`${siteUrl}/images/uno-challenge.jpg`);
   const response = await request.get("/images/uno-challenge.jpg");
   expect(response.headers()["content-type"]).toBe("image/jpeg");
-});
-
-test("Every page has its own title and description", async ({ page }) => {
-  const titles: string[] = [];
-  const descriptions: string[] = [];
-  for (const { path } of publicRoutes) {
-    await page.goto(path);
-    titles.push(await page.title());
-    descriptions.push(
-      (await page
-        .locator('meta[name="description"]')
-        .getAttribute("content")) ?? "",
-    );
-  }
-  const repeats = (list: string[]) =>
-    list.filter((item, i) => list.indexOf(item) !== i);
-  expect(repeats(titles)).toEqual([]);
-  expect(repeats(descriptions)).toEqual([]);
 });
 
 test("Admin pages are kept out of search engines", async ({ page }) => {

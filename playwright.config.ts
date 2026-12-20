@@ -37,8 +37,7 @@ export default defineConfig({
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on all environments to reduce flakiness */
-  retries: 3,
+  retries: process.env.CI ? 1 : 0,
   /* Stop once 10 tests have failed every retry. That many at once means
      something broken, such as the server or emulators, and finishing the run
      would take an hour of timeouts. Flaky tests that pass on a retry don't

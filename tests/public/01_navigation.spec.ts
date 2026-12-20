@@ -19,7 +19,9 @@ test.describe("A visitor on the homepage", () => {
     await expect(page).toHaveTitle("Almost Yellow");
   });
 
-  test("can open every game from the games page", async ({ page }) => {
+  test("can find all nine games, open Irish Bingo and come back", async ({
+    page,
+  }) => {
     await page.goto("/");
 
     await Promise.all([
@@ -29,78 +31,31 @@ test.describe("A visitor on the homepage", () => {
     await expect(page).toHaveTitle("Games | Almost Yellow");
     await expect(page.locator("h1")).toContainText("Our games");
 
+    const games = {
+      "Boom Boom Pirate": "boomboompirate",
+      "Cow race": "cowrace",
+      "Irish Bingo": "irishbingo",
+      "Quiz buzzer": "buzzer",
+      "Red or Black v1": "redorblack",
+      "Snakes and Ladders": "snakesandladders",
+      Suits: "suits",
+      Uno: "uno",
+      "Uno tracker": "uno-tracker",
+    };
+    const cards = page.getByRole("main").getByRole("article");
+    await expect(cards).toHaveCount(Object.keys(games).length);
+    for (const [name, slug] of Object.entries(games)) {
+      await expect(
+        cards.getByRole("link", { name, exact: true }),
+      ).toHaveAttribute("href", "/games/" + slug);
+    }
+
     await Promise.all([
       page.waitForURL("/games/irishbingo"),
       page.getByRole("link", { name: "Irish Bingo" }).click(),
     ]);
     await expect(page).toHaveTitle("Irish Bingo | Almost Yellow");
     await expect(page.locator("h1")).toContainText("Irish Bingo");
-
-    await Promise.all([
-      page.waitForURL("/games"),
-      page.getByLabel("Back to our games list").click(),
-    ]);
-    await Promise.all([
-      page.waitForURL("/games/uno-tracker"),
-      page.getByRole("link", { name: "Uno tracker" }).click(),
-    ]);
-    await expect(page).toHaveTitle("Uno tracker | Almost Yellow");
-    await expect(page.locator("h1")).toContainText("Uno tracker");
-
-    await Promise.all([
-      page.waitForURL("/games"),
-      page.getByLabel("Back to our games list").click(),
-    ]);
-    await Promise.all([
-      page.waitForURL("/games/snakesandladders"),
-      page.getByRole("link", { name: "Snakes and Ladders" }).click(),
-    ]);
-    await expect(page).toHaveTitle("Snakes and Ladders | Almost Yellow");
-    await expect(page.locator("h1")).toContainText("Snakes");
-
-    await Promise.all([
-      page.waitForURL("/games"),
-      page.getByLabel("Back to our games list").click(),
-    ]);
-    await Promise.all([
-      page.waitForURL("/games/boomboompirate"),
-      page.getByRole("link", { name: "Boom Boom Pirate" }).click(),
-    ]);
-    await expect(page).toHaveTitle("Boom Boom Pirate | Almost Yellow");
-    await expect(page.locator("h1")).toContainText("Boom");
-
-    await Promise.all([
-      page.waitForURL("/games"),
-      page.getByLabel("Back to our games list").click(),
-    ]);
-    await Promise.all([
-      page.waitForURL("/games/redorblack"),
-      page.getByRole("link", { name: "Red or Black v1" }).click(),
-    ]);
-    await expect(page).toHaveTitle("Red or Black v1 | Almost Yellow");
-    await expect(page.locator("h1")).toContainText("Red or Black v1");
-
-    await Promise.all([
-      page.waitForURL("/games"),
-      page.getByLabel("Back to our games list").click(),
-    ]);
-    await Promise.all([
-      page.waitForURL("/games/suits"),
-      page.getByRole("link", { name: "Suits" }).click(),
-    ]);
-    await expect(page).toHaveTitle("Suits | Almost Yellow");
-    await expect(page.locator("h1")).toContainText("Suits");
-
-    await Promise.all([
-      page.waitForURL("/games"),
-      page.getByLabel("Back to our games list").click(),
-    ]);
-    await Promise.all([
-      page.waitForURL("/games/cowrace"),
-      page.getByRole("link", { name: "Cow race" }).click(),
-    ]);
-    await expect(page).toHaveTitle("Cow race | Almost Yellow");
-    await expect(page.locator("h1")).toContainText("Cow race");
 
     await Promise.all([
       page.waitForURL("/games"),

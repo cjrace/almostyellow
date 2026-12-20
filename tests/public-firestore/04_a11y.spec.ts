@@ -344,28 +344,21 @@ test(
     await useScheme(page, "dark");
     await page.goto("/games/boomboompirate");
     await page.getByLabel("Number of ropes").fill("5");
+    // With five ropes, 0.3 puts the trap on the second rope.
+    await scriptRandom(page, "Start Game", seededRandom(1), [0.3]);
     await page.getByRole("button", { name: "Start Game" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Rope 1" })).toBeFocused();
 
-    // Pull each rope by keyboard until one is the trap
-    for (let rope = 1; rope <= 5; rope++) {
-      await page
-        .getByRole("button", { name: `Rope ${rope.toString()}` })
-        .focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText(
-        `Rope ${rope.toString()} `,
-        { timeout: 5_000 },
-      );
-      if ((await page.getByRole("status").textContent())?.includes("trap")) {
-        break;
-      }
-      await expect(
-        page.getByRole("button", { name: `Rope ${rope.toString()}, safe` }),
-      ).toBeFocused();
-    }
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Rope 1 is safe");
+    await expect(
+      page.getByRole("button", { name: "Rope 1, safe" }),
+    ).toBeFocused();
 
+    await page.getByRole("button", { name: "Rope 2" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Rope 2 was the trap");
     const dialog = page.getByRole("dialog", { name: "Boom!" });
     await expect(dialog).toBeVisible({ timeout: 5_000 });
     await page.keyboard.press("Escape");

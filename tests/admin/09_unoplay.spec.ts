@@ -162,24 +162,29 @@ async function playRound(
     const other = actor === page ? guest : page;
     const name = actor === page ? "Cam" : "Laura";
     // The server is slow to answer, so the move shows as being sent
+    const release = Promise.withResolvers<undefined>();
     await actor.route("**/api/uno", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await release.promise;
       await route.continue();
     });
-    await actor
-      .getByRole("button", { name: /^Draw pile, \d+ cards, draw a card/ })
-      .click();
     const sending = actor.getByRole("status").filter({ hasText: /sending/i });
-    await expect(sending).toHaveText("Sending…");
-    // The cards fade, but the draw pile's count keeps its full contrast
-    await expect(
-      actor
-        .getByRole("list", { name: /^Your hand/ })
-        .locator("img")
-        .first(),
-    ).toHaveCSS("opacity", "0.75");
-    await expect(sending).toHaveText("Still sending…");
-    await checkAccessibility?.(actor);
+    try {
+      await actor
+        .getByRole("button", { name: /^Draw pile, \d+ cards, draw a card/ })
+        .click();
+      await expect(sending).toHaveText("Sending…");
+      // The cards fade, but the draw pile's count keeps its full contrast
+      await expect(
+        actor
+          .getByRole("list", { name: /^Your hand/ })
+          .locator("img")
+          .first(),
+      ).toHaveCSS("opacity", "0.75");
+      await expect(sending).toHaveText("Still sending…");
+      await checkAccessibility?.(actor);
+    } finally {
+      release.resolve(undefined);
+    }
     await expect(sending).toHaveCount(0, { timeout: 10_000 });
     await actor.unroute("**/api/uno");
     await expect(
@@ -340,13 +345,15 @@ test.describe("Playing Uno online", { tag: "@no-android" }, () => {
     });
   });
 
-  test("Two players play a round from the lobby to a win", async ({
-    page,
-    guestPage,
-  }) => {
-    test.slow();
-    await playRound(page, guestPage);
-  });
+  // Desktop runs the same journey with axe in both colour schemes below.
+  test(
+    "Two players play a round from the lobby to a win",
+    { tag: "@phone" },
+    async ({ page, guestPage }) => {
+      test.slow();
+      await playRound(page, guestPage);
+    },
+  );
 
   test("A reload keeps the guest's seat", async ({ page, guestPage }) => {
     test.slow();
