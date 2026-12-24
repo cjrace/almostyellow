@@ -14,7 +14,6 @@ export default function WordCounterPage() {
   return (
     <div className={styles.page}>
       <Header
-        noCrumbs
         tools
         title={
           <Title fz={{ base: "1.75rem", md: undefined }}>

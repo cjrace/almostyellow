@@ -11,7 +11,7 @@ export const metadata = pageMetadata(
 export default function SuitsPage() {
   return (
     <div className={layout.screen}>
-      <Header noCrumbs={true} game={true} title={<SuitsTitle />} />
+      <Header game={true} title={<SuitsTitle />} />
 
       <main id="main-content" data-game>
         <Suits />

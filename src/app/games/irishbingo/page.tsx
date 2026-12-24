@@ -11,7 +11,7 @@ export const metadata = pageMetadata(
 export default function IrishBingoPage() {
   return (
     <div className={layout.screen}>
-      <Header noCrumbs={true} game={true} title={<IrishBingoTitle />} />
+      <Header game={true} title={<IrishBingoTitle />} />
 
       <main id="main-content" data-game>
         <IrishBingo />

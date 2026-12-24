@@ -12,11 +12,7 @@ export const metadata = pageMetadata(
 export default function SnakesAndLaddersPage() {
   return (
     <div className={layout.screen}>
-      <Header
-        noCrumbs={true}
-        game={true}
-        title={<Title>Snakes and Ladders</Title>}
-      />
+      <Header game={true} title={<Title>Snakes and Ladders</Title>} />
 
       <main id="main-content" data-game>
         <SnakesAndLadders />

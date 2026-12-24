@@ -9,12 +9,6 @@ export const metadata: Metadata = {
   title: "Chopin Liszt",
 };
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Admin", href: "/admin" },
-  { title: "Chopin Liszt", href: "" },
-];
-
 export default async function ChopinLiszt() {
   // Render on each request, so the Firebase settings come from the server's
   // environment rather than being fixed at build time
@@ -22,11 +16,7 @@ export default async function ChopinLiszt() {
 
   return (
     <>
-      <Header
-        crumbs={crumbitems}
-        nativeBreadcrumbs
-        title={<Title>Our Chopin Liszt</Title>}
-      />
+      <Header admin nativeAdminLink title={<Title>Our Chopin Liszt</Title>} />
 
       <main id="main-content">
         <Container size="lg">

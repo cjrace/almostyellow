@@ -40,7 +40,7 @@ export default async function UnoPage({
   return (
     <UnoInstructionsProvider>
       <div className={layout.screen}>
-        <Header noCrumbs game title={<UnoTitle />} />
+        <Header game title={<UnoTitle />} />
         <main id="main-content">
           <Uno
             config={firebaseClientConfig()}

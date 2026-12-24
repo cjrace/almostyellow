@@ -16,7 +16,7 @@ test("Can sign in and navigate admin", async ({ page }) => {
   await expect(page).toHaveTitle("Chopin Liszt | Almost Yellow");
   await expect(page.locator("h1")).toContainText("Chopin Liszt");
 
-  await page.getByRole("link", { name: "Admin" }).click();
+  await page.getByRole("link", { name: "Back to admin" }).click();
   await expect(page).toHaveURL("/admin");
   await expect(page).toHaveTitle("Admin | Almost Yellow");
 
@@ -25,7 +25,7 @@ test("Can sign in and navigate admin", async ({ page }) => {
   await expect(page).toHaveTitle("Holidays | Almost Yellow");
   await expect(page.locator("h1")).toContainText("Our trips and holidays");
 
-  await page.getByRole("link", { name: "Admin" }).click();
+  await page.getByRole("link", { name: "Back to admin" }).click();
   await expect(page).toHaveURL("/admin");
   await expect(page).toHaveTitle("Admin | Almost Yellow");
 

@@ -10,15 +10,10 @@ export const metadata = pageMetadata(
   "Our collection of online games.",
 );
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Games", href: "" },
-];
-
 export default function Games() {
   return (
     <div className={layout.screen}>
-      <Header crumbs={crumbitems} title={<Title>Our games</Title>} />
+      <Header homeOnly title={<Title>Our games</Title>} />
 
       <Stack component="main" id="main-content" gap="md">
         <SimpleGrid

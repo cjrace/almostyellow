@@ -20,11 +20,7 @@ export default async function FilmEditPage(props: {
 
   return (
     <>
-      <Header
-        noCrumbs={true}
-        filmList={true}
-        title={<Title>Edit Film</Title>}
-      />
+      <Header filmList={true} title={<Title>Edit Film</Title>} />
       <main id="main-content">
         <FilmEditServer params={{ id }} />
       </main>
