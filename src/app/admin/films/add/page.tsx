@@ -11,7 +11,6 @@ export default function AddFilm() {
   return (
     <>
       <Header
-        noCrumbs={true}
         filmList={true}
         title={<Title>Add a new film to the jar</Title>}
       />

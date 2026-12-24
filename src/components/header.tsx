@@ -3,8 +3,6 @@
 import Link from "next/link";
 import {
   Group,
-  Breadcrumbs,
-  Anchor,
   ActionIcon,
   useMantineColorScheme,
   useComputedColorScheme,
@@ -21,47 +19,34 @@ import {
   IconHome,
   IconTool,
   IconMenu2,
+  IconLock,
 } from "@tabler/icons-react";
 import styles from "@/styles/header.module.css";
 import { throwConfetti } from "@/components/playconfetti";
 import { IconMoon, IconSun } from "@tabler/icons-react";
 
-interface BreadcrumbItem {
-  title: string;
-  href: string;
-}
-
 interface HeaderProps {
-  crumbs?: BreadcrumbItem[];
-  nativeBreadcrumbs?: boolean;
-  noCrumbs?: boolean; // Put this in so we can avoid showing crumbs on home and login pages
   game?: boolean; // Back button for our games pages
   whiskyJournal?: boolean; // Back button for our whisky journal pages
   filmList?: boolean; // Back button for our film list pages
   tools?: boolean; // Back button for our tools pages
   homeOnly?: boolean; // Just show the home button
+  admin?: boolean; // Back button for our admin pages
+  // A full page load, as beforeunload can't stop a Next.js Link
+  nativeAdminLink?: boolean;
   title?: React.ReactNode; // The page's h1, centred in the header
 }
 
 export default function Header({
-  crumbs,
-  nativeBreadcrumbs = false,
-  noCrumbs = false, // This needs to be set to true if you want to use any of the other buttons
   game = false,
   whiskyJournal = false,
   filmList = false,
   tools = false,
   homeOnly = false,
+  admin = false,
+  nativeAdminLink = false,
   title,
 }: HeaderProps) {
-  // A trail of just Home and this page says nothing the title doesn't, so it
-  // becomes a home button like the others in the header
-  // Native breadcrumbs are kept, as beforeunload can't stop a Next.js Link
-  const onlyHome =
-    Boolean(title) &&
-    !nativeBreadcrumbs &&
-    crumbs?.length === 2 &&
-    crumbs[0].href === "/";
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", {
     getInitialValueInEffect: true,
@@ -74,26 +59,7 @@ export default function Header({
         className={`${styles.bar} ${title ? styles.withTitle : ""}`}
       >
         <div className={styles.left}>
-          {!noCrumbs && !onlyHome && (
-            <Group>
-              <Breadcrumbs>
-                {crumbs?.map((item) =>
-                  // Native links let beforeunload protect pending changes.
-                  item.href && !nativeBreadcrumbs ? (
-                    <Anchor component={Link} href={item.href} key={item.href}>
-                      {item.title}
-                    </Anchor>
-                  ) : (
-                    <Anchor href={item.href} key={item.href}>
-                      {item.title}
-                    </Anchor>
-                  ),
-                )}
-              </Breadcrumbs>
-            </Group>
-          )}
-
-          {(homeOnly || onlyHome) && (
+          {homeOnly && (
             <Tooltip label="Back to our homepage" openDelay={250}>
               <ActionIcon
                 variant="default"
@@ -104,6 +70,23 @@ export default function Header({
                 aria-label="Back to our homepage"
               >
                 <IconHome />
+              </ActionIcon>
+            </Tooltip>
+          )}
+
+          {admin && (
+            <Tooltip label="Back to admin" openDelay={250}>
+              <ActionIcon
+                variant="default"
+                className={styles.control}
+                component={(nativeAdminLink ? "a" : Link) as typeof Link}
+                href="/admin"
+                size="xl"
+                aria-label="Back to admin"
+                style={{ width: 70 }}
+              >
+                <IconChevronLeft />
+                <IconLock />
               </ActionIcon>
             </Tooltip>
           )}
@@ -180,7 +163,7 @@ export default function Header({
         {title ? <div className={styles.title}>{title}</div> : null}
 
         {/* A portrait phone has little width, so the extras fold into a menu
-            beside the breadcrumbs or back button rather than taking a row */}
+            beside the back button rather than taking a row */}
         <Menu position="bottom-end" withinPortal>
           <Menu.Target>
             <ActionIcon

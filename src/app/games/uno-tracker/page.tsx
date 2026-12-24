@@ -12,7 +12,7 @@ export default function UnoPage() {
   return (
     <div className={layout.screen}>
       <ViewportHeight />
-      <Header noCrumbs game />
+      <Header game />
       <main id="main-content">
         <UnoTracker />
       </main>

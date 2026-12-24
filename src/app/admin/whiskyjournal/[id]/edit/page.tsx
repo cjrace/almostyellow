@@ -20,11 +20,7 @@ export default async function WhiskyJournalEditPage(props: {
 
   return (
     <>
-      <Header
-        noCrumbs={true}
-        whiskyJournal={true}
-        title={<Title>Edit Whisky</Title>}
-      />
+      <Header whiskyJournal={true} title={<Title>Edit Whisky</Title>} />
       <main id="main-content">
         <WhiskyJournalEditServer params={{ id }} />
       </main>

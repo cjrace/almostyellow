@@ -13,7 +13,7 @@ export const metadata = pageMetadata(
 export default function ToolsPage() {
   return (
     <>
-      <Header noCrumbs homeOnly title={<Title>Tools</Title>} />
+      <Header homeOnly title={<Title>Tools</Title>} />
       <Stack component="main" id="main-content" gap="xl">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg">
           <Paper

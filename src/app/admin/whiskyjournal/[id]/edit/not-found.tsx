@@ -5,7 +5,7 @@ import { Container, Title, Text, Stack } from "@mantine/core";
 export default function WhiskyNotFound() {
   return (
     <>
-      <Header noCrumbs={true} title={<Title>Whisky not found (404)</Title>} />
+      <Header title={<Title>Whisky not found (404)</Title>} />
 
       <main id="main-content">
         <Container size="xs">

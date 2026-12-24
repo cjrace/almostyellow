@@ -126,13 +126,6 @@
   .bar .inlineTools {
     display: none;
   }
-
-  /* The last breadcrumb names the page, which the title beside it already
-     does, so leave it and its separator out to give the title room */
-  .withTitle .left :global(.mantine-Breadcrumbs-breadcrumb:last-child),
-  .withTitle .left :global(.mantine-Breadcrumbs-separator:nth-last-child(2)) {
-    display: none;
-  }
 }
 
 /* The header's buttons: a grey outline and soft corner glow like the homepage

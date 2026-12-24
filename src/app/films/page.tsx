@@ -12,11 +12,6 @@ export const metadata = pageMetadata(
   "Films to see before I'm 30. Top 30 from IMDB and other recommendations.",
 );
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Films", href: "" },
-];
-
 export default async function FilmsPage() {
   // Read the list on each request, so changes show without a rebuild
   await connection();
@@ -24,7 +19,7 @@ export default async function FilmsPage() {
 
   return (
     <>
-      <Header crumbs={crumbitems} title={<Title>Cam&apos;s film list</Title>} />
+      <Header homeOnly title={<Title>Cam&apos;s film list</Title>} />
 
       <main id="main-content">
         <Container size="lg">

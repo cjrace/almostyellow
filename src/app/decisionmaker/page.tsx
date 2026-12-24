@@ -8,15 +8,10 @@ export const metadata = pageMetadata(
   "The best way to make life's most important decisions.",
 );
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Decision maker", href: "" },
-];
-
 export default function DecisionMakerPage() {
   return (
     <>
-      <Header crumbs={crumbitems} title={<Title>The Decision Maker</Title>} />
+      <Header homeOnly title={<Title>The Decision Maker</Title>} />
 
       <main id="main-content">
         <DecisionMaker />
