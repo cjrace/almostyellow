@@ -63,10 +63,30 @@ test.describe("A visitor to the whisky journal", () => {
     await expect(page.locator("#main-content")).toContainText(/Black Label/);
   });
 
+  test("can type into the distillery filter to narrow its choices", async ({
+    page,
+  }) => {
+    await page.goto("/whiskyjournal");
+    await page.getByRole("button", { name: "Sort and filter" }).click();
+
+    const distillery = page.getByPlaceholder("Select distillery");
+    await distillery.fill("walk");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.getByRole("option", { name: "Johnnie Walker" }).click();
+
+    await expect(page.locator("#main-content")).toContainText(/Black Label/);
+    await expect(page.locator("#main-content")).not.toContainText(
+      /Talisker 10 Year Old/,
+    );
+  });
+
   test("can search whiskies by name", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: "Cam's whisky journal" }).click();
-    await page.fill('input[placeholder="Search whisky names..."]', "Talisker");
+    await page.fill(
+      'input[placeholder="Search whisky names or distilleries..."]',
+      "Talisker",
+    );
 
     await expect(page.locator("#main-content")).toContainText(
       /Talisker 10 Year Old/,
