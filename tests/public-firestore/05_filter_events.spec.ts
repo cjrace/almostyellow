@@ -58,8 +58,12 @@ test.describe("A visitor to the whisky journal", () => {
         /Talisker 10 Year Old/,
       );
       // Clearing the search and typing another is still one use
-      await page.getByPlaceholder("Search whisky names...").fill("");
-      await page.getByPlaceholder("Search whisky names...").fill("Private");
+      await page
+        .getByPlaceholder("Search whisky names or distilleries...")
+        .fill("");
+      await page
+        .getByPlaceholder("Search whisky names or distilleries...")
+        .fill("Private");
       const used = ["filter:whisky", "sort:whisky", "search:whisky"];
       expect(await events(page)).toEqual(used);
       await download(page);
