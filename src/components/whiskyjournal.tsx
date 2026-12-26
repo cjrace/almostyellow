@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconX, IconDownload, IconPlus } from "@tabler/icons-react";
 import { toCsv } from "@/whiskyjournal/csv";
+import { matchesSearch } from "@/whiskyjournal/search";
 import { WhiskyCard } from "@/components/whiskycard";
 import {
   trackEventOncePerView,
@@ -98,7 +99,7 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
   });
 
   const searchedWhiskyData = sortedWhiskyData.filter((whisky) =>
-    whisky.name.toLowerCase().includes(searchQuery.toLowerCase()),
+    matchesSearch(whisky, searchQuery),
   );
 
   const grainOptions = Array.from(
@@ -212,6 +213,8 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
                 label="Distillery"
                 placeholder="Select distillery"
                 data={distilleryOptions}
+                searchable
+                nothingFoundMessage="No distilleries found"
                 value={distilleryFilter}
                 onChange={usedFilter(
                   setDistilleryFilter,
@@ -271,8 +274,8 @@ export default function WhiskyJournal({ whiskies }: { whiskies: Whisky[] }) {
       <Group justify="space-between">
         <TextInput
           mb="md"
-          aria-label="Search whisky names"
-          placeholder="Search whisky names..."
+          aria-label="Search whisky names and distilleries"
+          placeholder="Search whisky names or distilleries..."
           value={searchQuery}
           onChange={handleSearch}
           style={{ flex: 1, minWidth: 100 }}

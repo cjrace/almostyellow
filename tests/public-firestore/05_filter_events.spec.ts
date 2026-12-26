@@ -50,7 +50,7 @@ test.describe("A visitor to the whisky journal", () => {
       await chooseFirst(page, "Distillery");
       await chooseFirst(page, "Sort by");
       await page
-        .getByPlaceholder("Search whisky names...")
+        .getByPlaceholder("Search whisky names or distilleries...")
         .fill("Private-search");
       await expect(page.locator("#main-content")).not.toContainText(
         /Talisker 10 Year Old/,
