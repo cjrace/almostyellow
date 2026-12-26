@@ -14,6 +14,7 @@ interface Vars {
   path: string;
   title?: string;
   event?: boolean;
+  no_session?: boolean;
 }
 const newCount = () => vi.fn<(vars: Vars) => void>();
 const paths = (count: ReturnType<typeof newCount>) =>
@@ -65,11 +66,11 @@ describe("The allowed events", () => {
     expect(new Set(ALLOWED_EVENTS).size).toBe(ALLOWED_EVENTS.length);
   });
 
-  it("has nothing for the Uno score tracker or the quiz buzzer", async () => {
+  it("has nothing for the Uno score tracker", async () => {
     const { ALLOWED_EVENTS } = await load();
-    expect(
-      ALLOWED_EVENTS.filter((name) => /tracker|buzzer/.test(name)),
-    ).toEqual([]);
+    expect(ALLOWED_EVENTS.filter((name) => name.includes("tracker"))).toEqual(
+      [],
+    );
   });
 });
 
@@ -84,7 +85,21 @@ describe("trackEvent", () => {
       path: "game-start:uno",
       title: "game-start:uno",
       event: true,
+      no_session: true,
     });
+  });
+
+  it("asks for every event to be counted, even from the same visit", async () => {
+    const count = newCount();
+    fakeWindow("/", count);
+    const { ALLOWED_EVENTS, trackEvent } = await load();
+    for (const name of [...ALLOWED_EVENTS, "outbound:github.com"] as const) {
+      trackEvent(name);
+    }
+    expect(count).toHaveBeenCalledTimes(ALLOWED_EVENTS.length + 1);
+    for (const [vars] of count.mock.calls) {
+      expect(vars.no_session).toBe(true);
+    }
   });
 
   it("does nothing without the endpoint setting", async () => {
@@ -103,10 +118,12 @@ describe("trackEvent", () => {
     const { trackEvent, flushQueuedEvents } = await load();
     for (const name of [
       "game-start:room-ABCD",
-      "filter:whisky-grain:islay",
+      "filter:whisky:islay",
+      "search:whisky:talisker",
       "/game-start:uno",
       "outbound:",
-      "outbound:example.com/path",
+      "outbound:example.com/a b",
+      "outbound:/path",
       "outbound:example.com?q=1",
       "outbound:https://example.com",
       "",
@@ -201,13 +218,13 @@ describe("trackEventOncePerView", () => {
     const count = newCount();
     fakeWindow("/films", count);
     const { trackEventOncePerView, resetPageViewEvents } = await load();
-    trackEventOncePerView("filter:film-jar");
-    trackEventOncePerView("filter:film-jar");
-    trackEventOncePerView("filter:film-watched");
-    expect(paths(count)).toEqual(["filter:film-jar", "filter:film-watched"]);
+    trackEventOncePerView("filter:films");
+    trackEventOncePerView("filter:films");
+    trackEventOncePerView("sort:films");
+    expect(paths(count)).toEqual(["filter:films", "sort:films"]);
 
     resetPageViewEvents();
-    trackEventOncePerView("filter:film-jar");
+    trackEventOncePerView("filter:films");
     expect(count).toHaveBeenCalledTimes(3);
   });
 });
@@ -216,11 +233,12 @@ describe("outboundEvent", () => {
   it.each([
     [
       "https://github.com/cjrace/almostyellow?tab=readme#top",
-      "outbound:github.com",
+      "outbound:github.com/cjrace/almostyellow",
     ],
-    ["http://Example.COM/a", "outbound:example.com"],
+    ["http://Example.COM/A/b/", "outbound:example.com/A/b"],
     ["https://www.example.co.uk/", "outbound:example.co.uk"],
-    ["//cdn.example.org/x.js", "outbound:cdn.example.org"],
+    [`https://example.com/${"a".repeat(300)}`, "outbound:example.com"],
+    ["//cdn.example.org/x.js", "outbound:cdn.example.org/x.js"],
   ])("turns %s into %s", async (href, expected) => {
     const { outboundEvent } = await load();
     expect(outboundEvent(href, "www.almostyellow.com")).toBe(expected);

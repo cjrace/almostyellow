@@ -23,7 +23,7 @@ import {
   IconMenu2,
 } from "@tabler/icons-react";
 import styles from "@/styles/header.module.css";
-import playConfetti from "@/components/playconfetti";
+import { throwConfetti } from "@/components/playconfetti";
 import { IconMoon, IconSun } from "@tabler/icons-react";
 
 interface BreadcrumbItem {
@@ -195,7 +195,7 @@ export default function Header({
           <Menu.Dropdown>
             <Menu.Item
               leftSection={<IconConfetti size={16} />}
-              onClick={playConfetti}
+              onClick={throwConfetti}
             >
               Unleash confetti
             </Menu.Item>
@@ -235,7 +235,7 @@ export default function Header({
         >
           <Tooltip label="Unleash confetti" openDelay={250}>
             <ActionIcon
-              onClick={playConfetti}
+              onClick={throwConfetti}
               variant="default"
               className={styles.control}
               size="xl"

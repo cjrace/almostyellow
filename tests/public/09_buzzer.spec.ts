@@ -1,6 +1,7 @@
 import {
   test,
   expect,
+  goatcounterEvents,
   stubGoatCounter,
   waitsForHydration,
   type Locator,
@@ -124,6 +125,8 @@ test.describe("Quiz host and guests", () => {
       await expect(
         page.getByRole("button", { name: "Reset", exact: true }),
       ).toBeEnabled();
+      // Making the room counts once, and resetting it sends nothing more
+      expect(await goatcounterEvents(page)).toEqual(["game-start:buzzer"]);
       if (testInfo.project.name === "Google Chrome")
         await expectNoUnexpectedAxeViolations(page);
     });
@@ -231,6 +234,11 @@ test.describe("Quiz host and guests", () => {
       const heading = page.getByRole("heading", { name: /^Room / });
       await expect(heading).toBeVisible();
       const code = (await heading.innerText()).slice(5);
+      // The heading shows before the host has signed in to watch the room. The
+      // player count only shows once they have, so that sign-in is not counted
+      await expect(
+        page.getByRole("button", { name: "Players (0/20)" }),
+      ).toBeVisible();
       // Joining as a player must not sign the host in again, as buzzes are
       // dropped while the room reconnects
       let hostActions = 0;
@@ -416,6 +424,8 @@ test.describe("Quiz host and guests", () => {
           path: testInfo.outputPath("buzzer-player.png"),
           fullPage: true,
         });
+        // Joining and buzzing send nothing
+        expect(await goatcounterEvents(guest)).toEqual([]);
         await test.step("Then refreshing restores the confirmed result", async () => {
           await guest.reload();
           await expect(

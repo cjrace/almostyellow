@@ -52,7 +52,11 @@ test.describe("A visitor to the whisky journal", () => {
     );
 
     // Check both are there after clearing filters
-    await page.getByRole("button", { name: "Clear All Filters" }).click();
+    // Pressed by keyboard: scrolling down to the button brings in "Back to
+    // top", which can slide over it part way through a click
+    await page
+      .getByRole("button", { name: "Clear All Filters" })
+      .press("Enter");
     await expect(page.locator("#main-content")).toContainText(
       /Talisker 10 Year Old/,
     );
