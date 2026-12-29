@@ -11,7 +11,7 @@ export const metadata = pageMetadata(
 export default function CowRacePage() {
   return (
     <div className={layout.screen}>
-      <Header noCrumbs={true} game={true} title={<CowRaceTitle />} />
+      <Header game={true} title={<CowRaceTitle />} />
 
       <main id="main-content" data-game>
         <CowRace />

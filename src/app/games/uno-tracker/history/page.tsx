@@ -9,7 +9,7 @@ export const metadata = pageMetadata(
 export default function UnoHistoryPage() {
   return (
     <>
-      <Header noCrumbs game />
+      <Header game />
       <main id="main-content">
         <UnoHistory />
       </main>

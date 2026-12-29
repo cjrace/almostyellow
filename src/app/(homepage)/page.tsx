@@ -29,7 +29,6 @@ export default function Home() {
         {JSON.stringify(structuredData)}
       </script>
       <Header
-        noCrumbs={true}
         title={<Title className={styles.gradient}>Almost Yellow</Title>}
       />
 

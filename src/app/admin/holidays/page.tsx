@@ -8,19 +8,10 @@ export const metadata: Metadata = {
   title: "Holidays",
 };
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Admin", href: "/admin/" },
-  { title: "Holidays", href: "" },
-];
-
 export default function HolidaysPage() {
   return (
     <>
-      <Header
-        crumbs={crumbitems}
-        title={<Title>Our trips and holidays</Title>}
-      />
+      <Header admin title={<Title>Our trips and holidays</Title>} />
 
       <main id="main-content">
         <Container size="xs">
