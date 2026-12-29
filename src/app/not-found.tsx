@@ -7,7 +7,7 @@ export const metadata = { title: "Page not found", robots: { index: false } };
 export default function NotFound() {
   return (
     <>
-      <Header noCrumbs={true} title={<Title>Page not found (404)</Title>} />
+      <Header title={<Title>Page not found (404)</Title>} />
 
       <main id="main-content">
         <Container size="xs">

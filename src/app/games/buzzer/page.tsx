@@ -23,7 +23,7 @@ export default async function BuzzerPage({
   const session = await getSession();
   return (
     <>
-      <Header noCrumbs game />
+      <Header game />
       <main id="main-content">
         <Buzzer
           config={firebaseClientConfig()}

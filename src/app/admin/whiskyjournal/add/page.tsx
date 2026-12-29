@@ -19,11 +19,7 @@ export default async function AddWhisky() {
 
   return (
     <>
-      <Header
-        noCrumbs={true}
-        whiskyJournal={true}
-        title={<Title>Add a new whisky</Title>}
-      />
+      <Header whiskyJournal={true} title={<Title>Add a new whisky</Title>} />
 
       <main id="main-content">
         <Container size="lg">

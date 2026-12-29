@@ -11,11 +11,6 @@ export const metadata = pageMetadata(
   "Details, ratings, and ponderings on the whiskies I've tasted.",
 );
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Whisky journal", href: "" },
-];
-
 export default async function WhiskyJournalPage() {
   // Read the journal on each request, so changes show without a rebuild
   await connection();
@@ -23,7 +18,7 @@ export default async function WhiskyJournalPage() {
 
   return (
     <>
-      <Header crumbs={crumbitems} title={<WhiskyJournalTitle />} />
+      <Header homeOnly title={<WhiskyJournalTitle />} />
 
       <main id="main-content">
         <Container size="lg">

@@ -11,11 +11,6 @@ export const metadata = pageMetadata(
   "Our selection of cocktail recipes.",
 );
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Cocktails", href: "" },
-];
-
 export default async function CocktailsPage() {
   // Read the recipes on each request, so changes show without a rebuild
   await connection();
@@ -23,7 +18,7 @@ export default async function CocktailsPage() {
 
   return (
     <>
-      <Header crumbs={crumbitems} title={<Title>Cocktails</Title>} />
+      <Header homeOnly title={<Title>Cocktails</Title>} />
 
       <main id="main-content">
         <Container size="lg">

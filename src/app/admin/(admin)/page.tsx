@@ -15,15 +15,10 @@ export const metadata: Metadata = {
   title: "Admin",
 };
 
-const crumbitems = [
-  { title: "Home", href: "/" },
-  { title: "Admin", href: "" },
-];
-
 export default function Admin() {
   return (
     <div className={tiles.screen}>
-      <Header crumbs={crumbitems} title={<Title>Admin</Title>} />
+      <Header homeOnly title={<Title>Admin</Title>} />
 
       <main id="main-content">
         <div className={tiles.grid}>

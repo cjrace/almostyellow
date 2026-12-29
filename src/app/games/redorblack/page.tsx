@@ -11,7 +11,7 @@ export const metadata = pageMetadata(
 export default function RedOrBlackPage() {
   return (
     <div className={layout.screen}>
-      <Header noCrumbs={true} game={true} title={<RedOrBlackTitle />} />
+      <Header game={true} title={<RedOrBlackTitle />} />
 
       <main id="main-content" data-game>
         <RedOrBlack />
