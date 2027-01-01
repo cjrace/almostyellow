@@ -56,13 +56,13 @@ None of the tests use production data. Both the end to end tests and the Firebas
 
 Running `pnpm test` needs one thing on top of Node and pnpm:
 
-- **Java 21 or later** for the Firestore emulator. Check with `java -version`. If it is missing, install it and then open a new terminal so it is picked up:
+- **Java 25 or later** for the Firestore emulator. Check with `java -version`. If it is missing, install it and then open a new terminal so it is picked up:
 
   ```bash
-  winget install EclipseAdoptium.Temurin.21.JDK
+  winget install EclipseAdoptium.Temurin.25.JDK
   ```
 
-  On Mac use `brew install --cask temurin@21`, and on Linux install `openjdk-21-jdk` with your package manager.
+  On Mac use `brew install --cask temurin@25`, and on Linux install `openjdk-25-jdk` with your package manager.
 
 The tests use ports 3000 (the app), 8080 and 9099 (the emulators), plus 4400 and 4500 for the Firebase CLI. If any is busy, say another copy of the project is running them, the test scripts use the next free set instead (3010, 8090, 9109, 4410 and 4510, then 3020...) and say so. Only `pnpm emulators`, started by hand, always uses 8080 and 9099. `pnpm dev` likewise moves to the next free port.
 

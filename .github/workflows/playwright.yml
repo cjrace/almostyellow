@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       # firebase-tools downloads the Firestore emulator on first use. The key
@@ -68,7 +68,7 @@ jobs:
     # already installed. Keep the tag in step with @playwright/test in
     # package.json, or the browsers will not be found.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
     strategy:
       fail-fast: false
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       # The "Google Chrome" project uses real Chrome, which the image lacks

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Exercise the legacy callers patched for minimatch's named export.
+// Exercise the callers affected by the minimatch override.
 const rootRequire = createRequire(import.meta.url);
 const firebaseRequire = createRequire(
   rootRequire.resolve("firebase-tools/package.json"),

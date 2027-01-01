@@ -25,7 +25,7 @@ export const FilmFields = z.object({
     .int()
     .min(1800)
     .refine((year) => year <= new Date().getFullYear() + 1, {
-      message: "Release year cannot be more than one year into the future",
+      error: "Release year cannot be more than one year into the future",
     }),
   top_30: z.boolean(),
   watched: z.boolean(),
