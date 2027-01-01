@@ -55,17 +55,24 @@ export async function expectNoUnexpectedAxeViolations(
         selector &&
         isApprovedContrastPair(data?.fgColor, data?.bgColor)
       ) {
+        // axe's selector was unique when it scanned, but content mounted since,
+        // such as a hidden modal, may match it too. Check what can be seen.
         const approvedControl = await page
           .locator(selector)
-          .evaluate((element) => {
-            const control = element.closest(
-              ".mantine-Button-root, .mantine-ActionIcon-root, .mantine-Badge-root, .mantine-SegmentedControl-label[data-active], .mantine-Chip-label[data-checked]",
-            );
-            if (!control) return false;
-            return [null, "filled"].includes(
-              control.getAttribute("data-variant"),
-            );
-          });
+          .filter({ visible: true })
+          .evaluateAll(
+            (elements) =>
+              elements.length > 0 &&
+              elements.every((element) => {
+                const control = element.closest(
+                  ".mantine-Button-root, .mantine-ActionIcon-root, .mantine-Badge-root, .mantine-SegmentedControl-label[data-active], .mantine-Chip-label[data-checked]",
+                );
+                if (!control) return false;
+                return [null, "filled"].includes(
+                  control.getAttribute("data-variant"),
+                );
+              }),
+          );
         if (approvedControl) {
           test.info().annotations.push({
             type: "approved-contrast-exception",
