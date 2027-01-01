@@ -36,6 +36,7 @@ import {
   playerCommand,
 } from "@/rooms/service";
 import type { RoomView } from "@/buzzer/model";
+import { contextFirestore } from "./context-firestore";
 import { resetAndSeed } from "./seed";
 import { assertEmulatorEnvironment } from "./guard";
 import { users } from "./fixtures";
@@ -206,7 +207,7 @@ describe("Quiz rooms and concurrent players", () => {
     await assertFails(
       getDoc(
         doc(
-          env.authenticatedContext(identity.uid).firestore(),
+          contextFirestore(env.authenticatedContext(identity.uid)),
           "gameRooms",
           otherCode,
         ),
@@ -486,8 +487,8 @@ describe("Quiz rooms and concurrent players", () => {
   test("rules isolate rooms and deny writes, old rounds and ended results", async () => {
     const code = await createRoom(owner, randomUUID());
     await joinRoom("guest", { code, name: "Guest" });
-    const guest = env.authenticatedContext("guest").firestore();
-    const outsider = env.authenticatedContext("outsider").firestore();
+    const guest = contextFirestore(env.authenticatedContext("guest"));
+    const outsider = contextFirestore(env.authenticatedContext("outsider"));
     await assertSucceeds(getDoc(doc(guest, "gameRooms", code)));
     await assertFails(getDoc(doc(outsider, "gameRooms", code)));
     await assertFails(setDoc(doc(guest, "gameRooms", code), { phase: "open" }));
@@ -523,7 +524,11 @@ describe("Quiz rooms and concurrent players", () => {
     );
     await assertFails(
       getDoc(
-        doc(env.authenticatedContext("guest").firestore(), "gameRooms", code),
+        doc(
+          contextFirestore(env.authenticatedContext("guest")),
+          "gameRooms",
+          code,
+        ),
       ),
     );
     const batch = adminDb().batch();

@@ -27,7 +27,7 @@ const { send, NetworkError } = vi.hoisted(() => ({
 vi.mock("@/buzzer/client", () => ({ send, NetworkError }));
 
 const { RESEND_MS, sendUno, watchUnoHand } = await import("@/unogame/client");
-const db = {} as Firestore;
+const db = {} as unknown as Firestore;
 const ignore = vi.fn();
 
 beforeEach(() => {

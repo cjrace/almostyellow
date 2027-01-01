@@ -80,15 +80,6 @@ const typescriptConfig = defineConfig([
       ],
     },
   },
-  // Tests pass stubs and the rules testing library's Firestore where the SDK's
-  // class is expected
-  {
-    name: "project/tests",
-    files: ["tests/**/*.ts"],
-    rules: {
-      "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
-    },
-  },
   // For plain JS files, you may want to disable type-checked rules
   {
     name: "project/javascript-disable-type-check",

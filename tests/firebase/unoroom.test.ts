@@ -36,6 +36,7 @@ import { canPlayOn, type Card } from "@/unogame/engine/cards";
 import type { UnoHand, UnoRoom } from "@/unogame/room";
 import { POST } from "@/app/api/uno/route";
 import { POST as buzzerPOST } from "@/app/api/buzzer/route";
+import { contextFirestore } from "./context-firestore";
 import { resetAndSeed } from "./seed";
 import { assertEmulatorEnvironment } from "./guard";
 import { users } from "./fixtures";
@@ -625,7 +626,7 @@ describe("Uno rooms", () => {
   test("rules show each player their own hand and nobody else's", async () => {
     const { code, seated } = await started(2);
     const [first, second] = seated;
-    const mine = env.authenticatedContext(first.uid).firestore();
+    const mine = contextFirestore(env.authenticatedContext(first.uid));
     await assertSucceeds(getDoc(doc(mine, "gameRooms", code)));
     await assertSucceeds(
       getDoc(doc(mine, "roomHands", `${code}_${first.playerId}`)),
@@ -638,7 +639,7 @@ describe("Uno rooms", () => {
       setDoc(doc(mine, "roomHands", `${code}_${first.playerId}`), { hand: [] }),
     );
     await assertFails(setDoc(doc(mine, "gameRooms", code), { stage: "lobby" }));
-    const outsider = env.authenticatedContext("outsider").firestore();
+    const outsider = contextFirestore(env.authenticatedContext("outsider"));
     await assertFails(getDoc(doc(outsider, "gameRooms", code)));
     await assertFails(
       getDoc(doc(outsider, "roomHands", `${code}_${first.playerId}`)),
@@ -652,7 +653,7 @@ describe("Uno rooms", () => {
   test("rules let a player wait for their own hand before the deal", async () => {
     const { code, seated } = await table(2);
     const [first, second] = seated;
-    const mine = env.authenticatedContext(first.uid).firestore();
+    const mine = contextFirestore(env.authenticatedContext(first.uid));
     const ownHand = doc(mine, "roomHands", `${code}_${first.playerId}`);
     expect((await assertSucceeds(getDoc(ownHand))).exists()).toBe(false);
     await assertFails(
@@ -664,7 +665,7 @@ describe("Uno rooms", () => {
       `x_${first.playerId}`,
     ])
       await assertFails(getDoc(doc(mine, "roomHands", id)));
-    const outsider = env.authenticatedContext("outsider").firestore();
+    const outsider = contextFirestore(env.authenticatedContext("outsider"));
     await assertFails(
       getDoc(doc(outsider, "roomHands", `${code}_${first.playerId}`)),
     );
