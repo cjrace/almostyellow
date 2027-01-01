@@ -8,36 +8,32 @@ allowBuilds:
 
 overrides:
   "semver@6": "6.3.2"
-  "vitest>vite": "8.3.7"
+  "vitest>vite": "8.4.6"
   flatted: ">=3.4.2"
-  postcss: "8.5.31"
-  js-yaml: "4.3.2"
-  ws: "8.23.0"
+  postcss: "8.5.35"
+  js-yaml: "4.3.3"
+  ws: "8.23.4"
   "cross-spawn@>=7 <7.1.1": "7.1.1"
   "websocket-driver@<0.8.3": "0.8.3"
-  # firebase-tools still declares tar 7; tar 8.0.2 is the first release covering all audit findings.
-  # The project runs on Node 24, which satisfies tar 8; exercise the emulator setup on CI.
-  "firebase-tools>tar": "8.0.2"
+  # Require a tar release that covers all audit findings.
+  "firebase-tools>tar": "8.2.3"
   # node-gyp 13.2 converts its extractor call to the tar 8 streaming API.
   "re2>node-gyp": "13.2.0"
-  "@babel/core": "7.29.7"
-  brace-expansion@1: "1.1.21"
-  brace-expansion@2: "2.1.7"
-  brace-expansion@5: "5.0.12"
+  "@babel/core": "7.29.21"
+  brace-expansion@1: "1.1.22"
+  brace-expansion@2: "2.1.8"
+  brace-expansion@5: "5.1.6"
   "@humanfs/node": ">=0.16.8"
   postcss-selector-parser: ">=7.1.3 <8"
   browserslist: ">=4.28.7"
   # jwks-rsa 4 loads the ESM-only jose 6 with require(), which fails on
   # Vercel. 3.x uses jose 4, which still has a CommonJS build.
   jwks-rsa: "3.2.2"
-  "@firebase/firestore>@grpc/grpc-js": "1.13.6"
-  "glob@>=9 <14.0.6": "14.0.6"
-  # The patches below adapt legacy callers to minimatch's named export.
-  "minimatch@<11.0.10": "11.0.10"
+  "@firebase/firestore>@grpc/grpc-js": "1.13.7"
+  "glob@>=9 <15.0.20": "15.0.20"
+  # firebase-tools declares minimatch 3; tests/unit/dependency_compatibility.test.ts
+  # checks it works with 11.
+  "minimatch@<11.0.31": "11.0.31"
   # uuid 11 retains the CommonJS entry point used by gaxios 6.
   "uuid@9": "11.1.1"
-  "@google-cloud/pubsub>@opentelemetry/core": "2.8.0"
-
-patchedDependencies:
-  firebase-tools@15.34.1: patches/firebase-tools@15.34.1.patch
-  superstatic@10.0.0: patches/superstatic@10.0.0.patch
+  "@google-cloud/pubsub>@opentelemetry/core": "2.12.2"

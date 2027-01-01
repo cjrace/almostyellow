@@ -189,9 +189,7 @@ test("Someone leaving Chopin Liszt by the admin button can cancel and save their
 
   await test.step("When they cancel the warning, the list keeps their change", async () => {
     const dialog = page.waitForEvent("dialog", { timeout: 10_000 });
-    const click = page
-      .getByRole("link", { name: "Back to admin" })
-      .click({ noWaitAfter: true });
+    const click = page.getByRole("link", { name: "Back to admin" }).click();
     const warning = await dialog;
     expect(warning.type()).toBe("beforeunload");
     await warning.dismiss();

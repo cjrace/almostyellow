@@ -35,7 +35,7 @@ CI (`.github/workflows/playwright.yml`) runs format, lint and unit tests, Fireba
 
 ## Dependencies
 
-`pnpm-workspace.yaml` holds `overrides` for security fixes and `allowBuilds` for packages allowed to run install scripts. Leave them unless a bump needs the change. `patches/` patches `firebase-tools` and `superstatic` for minimatch's named export, and `tests/unit/dependency_compatibility.test.ts` checks the patches still work, so keep it passing when updating either package. The CI browser shards run in the `mcr.microsoft.com/playwright` image, whose tag (for example `v1.64.1-noble`) must match the `@playwright/test` version in `package.json`. When bumping `@playwright/test`, change the tag in `.github/workflows/playwright.yml` in the same PR, and check the tag exists on MCR. Dependabot does not update it.
+`pnpm-workspace.yaml` holds `overrides` for security fixes and `allowBuilds` for packages allowed to run install scripts. Leave them unless a bump needs the change. `tests/unit/dependency_compatibility.test.ts` checks `firebase-tools` and `superstatic` work with the overridden `minimatch`, so keep it passing when updating either package. The CI browser shards run in the `mcr.microsoft.com/playwright` image, whose tag (for example `v1.64.1-noble`) must match the `@playwright/test` version in `package.json`. When bumping `@playwright/test`, change the tag in `.github/workflows/playwright.yml` in the same PR, and check the tag exists on MCR. Dependabot does not update it.
 
 ## Branch naming
 
@@ -185,7 +185,7 @@ Documentation-only changes do not need browser checks.
 
 ### Firebase emulators
 
-The Firebase work is tested against the local Auth and Firestore emulators, never a real project. Java 21 or later must be installed for the Firestore emulator.
+The Firebase work is tested against the local Auth and Firestore emulators, never a real project. Java 25 or later must be installed for the Firestore emulator.
 
 ```bash
 pnpm test:rules        # Security Rules tests, project demo-almostyellow

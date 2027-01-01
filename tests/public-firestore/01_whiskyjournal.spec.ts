@@ -219,10 +219,10 @@ test.describe("A visitor to the whisky journal", () => {
       page.getByRole("button", { name: "Download CSV" }).click(),
     ]);
 
-    const path: string | null = await download.path();
+    const path = await download.path();
     if (!path) throw new Error("Download path not found");
-    const csv: string = fs.readFileSync(path, "utf-8");
-    const rows: string[] = csv.split("\n");
+    const csv = fs.readFileSync(path, "utf-8");
+    const rows = csv.split("\n");
 
     // The header, then the whiskies in tests/firebase/fixtures.ts. Admin tests
     // running at the same time can add their own, so check for these rather
