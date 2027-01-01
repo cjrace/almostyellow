@@ -19,6 +19,7 @@ import {
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
+import { contextFirestore } from "./context-firestore";
 import { assertEmulatorEnvironment } from "./guard";
 import {
   cocktails,
@@ -48,9 +49,9 @@ beforeEach(async () => {
   await resetAndSeed();
 });
 
-const anonymous = () => testEnv.unauthenticatedContext().firestore();
+const anonymous = () => contextFirestore(testEnv.unauthenticatedContext());
 const signedInAs = (uid: string) =>
-  testEnv.authenticatedContext(uid).firestore();
+  contextFirestore(testEnv.authenticatedContext(uid));
 
 const PUBLIC_COLLECTIONS = ["whiskies", "films", "cocktails"];
 const TIMESTAMPED_COLLECTIONS = ["whiskies", "shoppingItems", "shoppingLists"];
@@ -408,7 +409,7 @@ describe("timestamps", () => {
       // Created long ago. A record created just before could share the
       // update's timestamp on a coarse clock, so createdAt would not change.
       await testEnv.withSecurityRulesDisabled(async (context) => {
-        await setDoc(doc(context.firestore(), name, "existing"), {
+        await setDoc(doc(contextFirestore(context), name, "existing"), {
           ...valid[name](),
           createdAt: longAgo,
           updatedAt: longAgo,
@@ -436,7 +437,7 @@ describe("timestamps", () => {
       // Last changed long ago. A record created just before could share the
       // update's timestamp on a coarse clock, so leaving it alone would pass.
       await testEnv.withSecurityRulesDisabled(async (context) => {
-        await setDoc(doc(context.firestore(), name, "existing"), {
+        await setDoc(doc(contextFirestore(context), name, "existing"), {
           ...valid[name](),
           createdAt: longAgo,
           updatedAt: longAgo,
