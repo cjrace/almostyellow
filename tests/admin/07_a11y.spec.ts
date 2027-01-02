@@ -285,7 +285,8 @@ test(
     await box.focus();
     await page.keyboard.press("Space");
     await expect(box).toBeChecked();
-    await expect(box).toBeFocused();
+    // Focus moves on to the next item still to get
+    await expect(page.getByRole("checkbox", { name: second })).toBeFocused();
 
     await page.getByRole("button", { name: `Delete ${first}` }).focus();
     await page.keyboard.press("Enter");

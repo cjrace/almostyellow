@@ -621,7 +621,7 @@ const ChopinLiszt = ({
   const [newItemText, setNewItemText] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Said by screen readers after a move from an item's menu
+  // Said by screen readers after a tick, or a move from an item's menu
   const [moveStatus, setMoveStatus] = useState("");
   // The phone can report being online on a signal too weak to reach
   // Firestore, so also go by whether the list is showing saved data or only
@@ -641,18 +641,21 @@ const ChopinLiszt = ({
     }
   }, [openLists]);
 
-  // Ticking an item moves it between lists and deleting removes it, either of
-  // which drops keyboard focus, so put it back once the list has updated.
+  // Ticking an item moves it between sections and deleting removes it, either
+  // of which drops keyboard focus, so put it back once the list has updated.
   // Holds a selector, and keeps waiting until the element is there.
   const focusAfterUpdateRef = useRef<string | null>(null);
+  // Set when that focus must not scroll the page
+  const keepScrollRef = useRef(false);
   useEffect(() => {
     if (focusAfterUpdateRef.current === null) return;
     const target = document.querySelector<HTMLElement>(
       focusAfterUpdateRef.current,
     );
     if (!target) return;
-    target.focus();
+    target.focus({ preventScroll: keepScrollRef.current });
     focusAfterUpdateRef.current = null;
+    keepScrollRef.current = false;
   }, [items, lists]);
 
   // A selector for where focus goes once the list name or delete dialog has
@@ -819,21 +822,8 @@ const ChopinLiszt = ({
     setInputError(null);
   };
 
-  // Saves the state the box was changed to, rather than flipping whatever is
-  // stored, so a change that is sent twice cannot undo itself
-  const setChecked = (item: Item, checked: boolean) => {
-    if (!uid) return;
-    focusAfterUpdateRef.current = itemCheckbox(item.id);
-    const db = clientFirestore(firebaseConfig);
-    updateDoc(doc(db, COLLECTION, item.id), {
-      checked,
-      updatedAt: serverTimestamp(),
-      updatedBy: uid,
-    }).catch(saveFailed);
-  };
-
-  // Focus for when an item leaves its list: the next item down, or up at the
-  // end of the list
+  // Focus for when an item leaves its place: the next item down, or up at the
+  // end
   const focusAfterLeaving = (item: Item, listItems: Item[]) => {
     const shown = [
       ...listItems.filter((other) => !other.checked),
@@ -845,6 +835,28 @@ const ChopinLiszt = ({
     focusAfterUpdateRef.current = nextItem
       ? itemCheckbox(nextItem.id)
       : listStart(item.listId);
+  };
+
+  // Saves the state the box was changed to, rather than flipping whatever is
+  // stored, so a change that is sent twice cannot undo itself
+  const setChecked = (item: Item, checked: boolean) => {
+    if (!uid) return;
+    // Focus moves on to the next item in the same section, not with this one,
+    // so the screen stays put while ticking off items round the shop
+    const section = (items ?? []).filter(
+      (other) => other.listId === item.listId && other.checked === item.checked,
+    );
+    focusAfterLeaving(item, section);
+    // Focusing would otherwise scroll anything in the lower half of the screen
+    // up to the middle, as global.css gives it a large bottom scroll margin
+    keepScrollRef.current = true;
+    setMoveStatus(`${checked ? "Ticked" : "Unticked"} ${item.text}.`);
+    const db = clientFirestore(firebaseConfig);
+    updateDoc(doc(db, COLLECTION, item.id), {
+      checked,
+      updatedAt: serverTimestamp(),
+      updatedBy: uid,
+    }).catch(saveFailed);
   };
 
   const removeItem = (item: Item, listItems: Item[]) => {
